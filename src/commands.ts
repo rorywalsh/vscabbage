@@ -3528,7 +3528,11 @@ include $(SYSTEM_FILES_DIR)/Makefile
 
             try {
                 const document = await vscode.workspace.openTextDocument(fallback);
-                return await vscode.window.showTextDocument(document, { preview: true, preserveFocus: true });
+                return await vscode.window.showTextDocument(document, {
+                    preview: true,
+                    preserveFocus: true,
+                    viewColumn: ExtensionUtils.findDocumentViewColumn(document),
+                });
             } catch (error) {
                 console.error(`Cabbage: Failed to open instrument "${fallback}" for export:`, error);
             }

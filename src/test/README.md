@@ -87,6 +87,10 @@ CSD formatting.
 - `formatCsdText`: FracturedJson formatting of the Cabbage section, comment preservation, Csound indentation when there is no Cabbage section.
 - `formatCabbageSection`: formats only the Cabbage section, leaving Csound untouched.
 
+### `editorTabs.test.ts` — 5 tests
+Open text-tab lookup across editor columns (`src/utils/editorTabs.ts`).
+- Finds a tab in the left or right column, returns `undefined` when it is not open, returns the first match when the same document is open in two columns, and handles an empty tab list. This is the lookup that keeps a hidden `.csd` tab in its own column instead of opening a mirrored editor beside the UI.
+
 ### `elfGlibc.test.ts` — 13 tests
 ELF `GLIBC_*` symbol-version reader (`src/utils/elfGlibc.ts`).
 - `compareGlibcVersions` / `highestGlibcVersion`: numeric (not lexical) ordering, missing components, empty list.

@@ -43,6 +43,7 @@ import {
     resolveWidgetDirectoriesForRoot as resolveWidgetDirectoriesForRootUtil,
 } from './utils/widgetDirectories';
 import { deepMerge as mergeWidgetJson, getWidgetChannelId } from './utils/widgetJson';
+import { findViewColumnForUri, OpenTextTab } from './utils/editorTabs';
 
 
 /** 
@@ -331,27 +332,55 @@ Comments are preserved, but whitespace and property ordering may change. -->\n`;
     }
 
     /**
+     * Returns the column of an open text tab for `document`, including tabs
+     * that are behind another tab and therefore missing from
+     * `visibleTextEditors`.
+     */
+    static findDocumentViewColumn(document: vscode.TextDocument): vscode.ViewColumn | undefined {
+        const documentUri = document.uri.toString();
+        const tabs: OpenTextTab[] = [];
+
+        for (const group of vscode.window.tabGroups.all) {
+            for (const tab of group.tabs) {
+                if (tab.input instanceof vscode.TabInputText) {
+                    tabs.push({
+                        viewColumn: group.viewColumn,
+                        uri: tab.input.uri.toString(),
+                    });
+                }
+            }
+        }
+
+        return findViewColumnForUri(tabs, documentUri) as vscode.ViewColumn | undefined;
+    }
+
+    /**
      * Finds the TextEditor associated with the given filename.
      * @param filename The name of the file to find.
      * @returns The TextEditor associated with the file or undefined if not found.
      */
     static async findTextEditor(filename: string): Promise<vscode.TextEditor | undefined> {
-        // Get all tab inputs from all tab groups
-        const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs);
+        // Get all tab inputs from all tab groups, keeping the group so a
+        // hidden tab is revealed in its own column instead of the active one.
+        for (const group of vscode.window.tabGroups.all) {
+            for (const tab of group.tabs) {
+                // Check if the tab input corresponds to a text document with a matching filename
+                if (tab.input instanceof vscode.TabInputText && tab.input.uri.fsPath.endsWith(filename)) {
+                    // Ensure the document is opened and shown in the editor
+                    const document = await vscode.workspace.openTextDocument(tab.input.uri);
+                    const editor = vscode.window.visibleTextEditors.find(e => e.document === document);
 
-        for (const tab of tabs) {
-            // Check if the tab input corresponds to a text document with a matching filename
-            if (tab.input instanceof vscode.TabInputText && tab.input.uri.fsPath.endsWith(filename)) {
-                // Ensure the document is opened and shown in the editor
-                const document = await vscode.workspace.openTextDocument(tab.input.uri);
-                const editor = vscode.window.visibleTextEditors.find(e => e.document === document);
+                    if (editor) {
+                        return editor; // Return the associated TextEditor
+                    }
 
-                if (editor) {
-                    return editor; // Return the associated TextEditor
+                    // If the editor is not already visible, show it in the
+                    // column that already owns its tab.
+                    return vscode.window.showTextDocument(document, {
+                        preview: false,
+                        viewColumn: group.viewColumn,
+                    });
                 }
-
-                // If the editor is not already visible, show it and return
-                return vscode.window.showTextDocument(document, { preview: false });
             }
         }
 
@@ -365,15 +394,19 @@ Comments are preserved, but whitespace and property ordering may change. -->\n`;
      * @returns The found and saved document or undefined if not found.
      */
     static async findDocument(filename: string, save: boolean): Promise<vscode.TextDocument | undefined> {
-        const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs);
-        for (const tab of tabs) {
-            if (tab.input instanceof vscode.TabInputText && tab.input.uri.fsPath.endsWith(filename)) {
-                const document = await vscode.workspace.openTextDocument(tab.input.uri);
-                await vscode.window.showTextDocument(document, { preview: false });
-                if (save) {
-                    await ExtensionUtils.saveDocumentIfDirty(document);
+        for (const group of vscode.window.tabGroups.all) {
+            for (const tab of group.tabs) {
+                if (tab.input instanceof vscode.TabInputText && tab.input.uri.fsPath.endsWith(filename)) {
+                    const document = await vscode.workspace.openTextDocument(tab.input.uri);
+                    await vscode.window.showTextDocument(document, {
+                        preview: false,
+                        viewColumn: group.viewColumn,
+                    });
+                    if (save) {
+                        await ExtensionUtils.saveDocumentIfDirty(document);
+                    }
+                    return document;
                 }
-                return document;
             }
         }
         return undefined;
@@ -445,8 +478,13 @@ Comments are preserved, but whitespace and property ordering may change. -->\n`;
             const document = await vscode.workspace.openTextDocument(filePath);
 
             if (reveal) {
+                // Prefer the tab's existing column. Reusing the visible .csd
+                // editor's column is only a fallback for a file that has no tab
+                // yet; otherwise it can open a second copy beside the UI.
+                const existingViewColumn = ExtensionUtils.findDocumentViewColumn(document);
                 const csdEditor = vscode.window.visibleTextEditors.find(editor => editor.document.fileName.endsWith('.csd'));
-                const viewColumn = csdEditor ? csdEditor.viewColumn : vscode.ViewColumn.One;
+                const viewColumn = existingViewColumn
+                    ?? (csdEditor ? csdEditor.viewColumn : vscode.ViewColumn.One);
                 await vscode.window.showTextDocument(document, { preview: false, viewColumn, preserveFocus: true });
             }
 
@@ -790,9 +828,16 @@ Comments are preserved, but whitespace and property ordering may change. -->\n`;
                     // This only happens when focus stealing is explicitly enabled.
                     if (!freshEditor) {
                         try {
+                            // Raise the tab in the column that already owns it.
+                            // Without this, showTextDocument targets the active
+                            // column (usually the instrument UI) and opens a
+                            // second, mirrored .csd editor there when the
+                            // original tab is behind another tab.
+                            const viewColumn = ExtensionUtils.findDocumentViewColumn(document);
                             freshEditor = await vscode.window.showTextDocument(document, {
                                 preview: false,
-                                preserveFocus: true
+                                preserveFocus: true,
+                                viewColumn
                             });
                         } catch (err) {
                             console.error('ExtensionUtils.updateText: Failed to show document for editing:', err);
