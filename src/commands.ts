@@ -117,6 +117,10 @@ export class Commands {
     private static diagnosticCollectionCsound: vscode.DiagnosticCollection;
     private static lastCsoundErrorMessage: string | undefined;
     private static compilationFailed: boolean = false;
+    // Saves initiated by "compile from the UI" already trigger an explicit
+    // compile. Suppress the automatic compile-on-save for that URI so the
+    // document is not compiled twice.
+    private static programmaticCompileUris = new Set<string>();
     private static panelRevealTimeout: NodeJS.Timeout | undefined;
     private static onEnterPerformanceModeTimeout: NodeJS.Timeout | undefined;
     private static editQueue: Promise<void> = Promise.resolve();
@@ -920,21 +924,19 @@ export class Commands {
 
                 if (documentToSave) {
                     try {
-                        await documentToSave.save();
-
-                        if (this.panel) {
-                            // Keep the registry ahead of the rebuild messages
-                            // (see the save handlers below).
-                            await Commands.pushCustomWidgetInfo();
-                            this.panel.webview.postMessage({
-                                command: "onFileChanged",
-                                text: "fileSaved",
-                                lastSavedFileName: documentToSave.fileName
-                            });
-                        }
+                        // Saving from the UI is also the "leave edit mode"
+                        // action: save, rebuild and enter performance mode.
+                        // Run the normal compile path with this document so it
+                        // does not fall back to findDocument() and raise the
+                        // .csd editor. Suppress the save event's automatic
+                        // compile so the document is not compiled twice.
+                        Commands.beginProgrammaticCompile(documentToSave);
+                        await vscode.commands.executeCommand('cabbage.compile', documentToSave);
                     } catch (error) {
                         console.error('Cabbage: Error saving file:', error);
                         vscode.window.showErrorMessage('Failed to save the file. Please try again.');
+                    } finally {
+                        Commands.endProgrammaticCompile(documentToSave);
                     }
                 } else {
                     console.error('Cabbage: No suitable document found to save');
@@ -2612,6 +2614,25 @@ export class Commands {
      */
     static getPanel(): vscode.WebviewPanel | undefined {
         return this.panel;
+    }
+
+    /**
+     * Marks a save as part of an explicit compile (for example, saving from
+     * the UI panel). The save event will not trigger a second compile.
+     */
+    static beginProgrammaticCompile(document: vscode.TextDocument): void {
+        this.programmaticCompileUris.add(document.uri.toString());
+    }
+
+    static endProgrammaticCompile(document: vscode.TextDocument): void {
+        this.programmaticCompileUris.delete(document.uri.toString());
+    }
+
+    /**
+     * Returns false while a document is being saved by an explicit compile.
+     */
+    static shouldCompileOnSave(document: vscode.TextDocument): boolean {
+        return !this.programmaticCompileUris.has(document.uri.toString());
     }
 
     /**
