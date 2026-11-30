@@ -744,8 +744,8 @@ export async function activate(context: vscode.ExtensionContext):
     );
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('cabbage.compile', () => {
-            onCompileInstrument(context);
+        vscode.commands.registerCommand('cabbage.compile', (document?: vscode.TextDocument) => {
+            onCompileInstrument(context, document);
         }));
     context.subscriptions.push(
         vscode.commands.registerCommand('cabbage.editMode', () => {
@@ -925,7 +925,8 @@ export async function activate(context: vscode.ExtensionContext):
 
     vscode.workspace.onDidSaveTextDocument((document) => {
         const compileOnSave = vscode.workspace.getConfiguration('cabbage').get<boolean>('compileOnSave', true);
-        if (compileOnSave && document.fileName.endsWith('.csd') && Commands.hasCabbageServerStarted()) {
+        if (compileOnSave && Commands.shouldCompileOnSave(document) &&
+            document.fileName.endsWith('.csd') && Commands.hasCabbageServerStarted()) {
             // Pass the saved document so a save from the UI panel does not
             // fall back to findDocument(), which would raise and focus the
             // .csd editor instead of leaving the panel in front.
