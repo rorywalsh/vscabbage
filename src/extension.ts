@@ -926,7 +926,10 @@ export async function activate(context: vscode.ExtensionContext):
     vscode.workspace.onDidSaveTextDocument((document) => {
         const compileOnSave = vscode.workspace.getConfiguration('cabbage').get<boolean>('compileOnSave', true);
         if (compileOnSave && document.fileName.endsWith('.csd') && Commands.hasCabbageServerStarted()) {
-            onCompileInstrument(context);
+            // Pass the saved document so a save from the UI panel does not
+            // fall back to findDocument(), which would raise and focus the
+            // .csd editor instead of leaving the panel in front.
+            onCompileInstrument(context, document);
         }
     });
 
@@ -948,11 +951,12 @@ export async function activate(context: vscode.ExtensionContext):
  * - Listens for messages from the webview and processes them via the backend
  * if available.
  *
- * @param editor The text editor containing the saved document.
+ * @param savedDocument The document that triggered a save, when known. Passing
+ * it avoids the panel-title lookup, which has to reveal the .csd editor.
  */
-async function onCompileInstrument(context: vscode.ExtensionContext) {
+async function onCompileInstrument(context: vscode.ExtensionContext, savedDocument?: vscode.TextDocument) {
 
-    let editor = vscode.window.activeTextEditor?.document;
+    let editor = savedDocument ?? vscode.window.activeTextEditor?.document;
     // if editor is not a text file but an instrument panel
     if (!editor) {
         const panel = Commands.getPanel();

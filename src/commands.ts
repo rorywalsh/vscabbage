@@ -920,18 +920,13 @@ export class Commands {
 
                 if (documentToSave) {
                     try {
+                        // Let the normal save handler drive compilation. It
+                        // receives the saved document and can rebuild without
+                        // raising or reopening the .csd editor. Posting a
+                        // synthetic onFileChanged here used to clear the
+                        // webview and show the compiling overlay even when the
+                        // backend never received a compile request.
                         await documentToSave.save();
-
-                        if (this.panel) {
-                            // Keep the registry ahead of the rebuild messages
-                            // (see the save handlers below).
-                            await Commands.pushCustomWidgetInfo();
-                            this.panel.webview.postMessage({
-                                command: "onFileChanged",
-                                text: "fileSaved",
-                                lastSavedFileName: documentToSave.fileName
-                            });
-                        }
                     } catch (error) {
                         console.error('Cabbage: Error saving file:', error);
                         vscode.window.showErrorMessage('Failed to save the file. Please try again.');
