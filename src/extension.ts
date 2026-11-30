@@ -436,9 +436,10 @@ export async function activate(context: vscode.ExtensionContext):
         }
     }));
 
-    // Get the output channel from Commands class
-    const vscodeOutputChannel = Commands.getOutputChannel();
-    vscodeOutputChannel.show(true);
+    // Note: intentionally do not reveal the output channel here. Opening it on
+    // activation steals focus from the editor every time VS Code starts up.
+    // Errors and server lifecycle messages are still written to it, and the
+    // paths that genuinely need attention call show() themselves.
 
     context.subscriptions.push(vscode.commands.registerCommand(
         'cabbage.openCabbageExample', async () => {
