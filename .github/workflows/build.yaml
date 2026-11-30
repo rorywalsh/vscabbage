@@ -825,8 +825,14 @@ jobs:
       - name: Cleanup Old Tags
         run: |
           git fetch --tags
-          # Keep the 2 most recent tags
-          for tag in $(git tag --sort=-v:refname | tail -n +3); do
+          # Keep the 25 most recent tags. cabbageaudio.com bakes versioned
+          # /releases/download/<tag>/... URLs into its HTML at build time and
+          # only rebuilds once a day (or on a push to its own main branch), so
+          # a release must outlive the site's rebuild lag. Two was not enough:
+          # pushing two releases after the daily build left dead download
+          # links until the next build. The site never needs more than the
+          # newest release; the rest are only there to keep old links alive.
+          for tag in $(git tag --sort=-v:refname | tail -n +26); do
             gh release delete "$tag" --yes || echo "No release found for $tag"
             git tag -d "$tag"
             git push origin ":refs/tags/$tag"
