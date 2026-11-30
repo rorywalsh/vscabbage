@@ -1387,6 +1387,7 @@ export class Commands {
         this.getOutputChannel().appendLine(`Saving file: ${finalFileName}`);
 
         const config = vscode.workspace.getConfiguration("cabbage");
+        const stealFocus = config.get<boolean>("stealFocus", false);
 
         if (this.panel) {
             const fileContent = editor.getText();
@@ -1443,7 +1444,12 @@ export class Commands {
             // If no errors after this delay, then reveal the panel
             setTimeout(() => {
                 if (this.panel && !this.compilationFailed) {
-                    this.panel.reveal(viewColumn, false);
+                    // Revealing the panel raises it above the editor tab and
+                    // moves focus, which interrupts editing. Only do it when
+                    // the user has opted in via cabbage.stealFocus.
+                    if (stealFocus) {
+                        this.panel.reveal(viewColumn, false);
+                    }
 
                     // Also send onEnterPerformanceMode message
                     setTimeout(() => {
@@ -1535,7 +1541,11 @@ export class Commands {
                 // If no errors after this delay, then reveal the panel
                 setTimeout(() => {
                     if (this.panel && !this.compilationFailed) {
-                        this.panel.reveal(viewColumn, false);
+                        // See the note above: only raise the panel when focus
+                        // stealing is enabled.
+                        if (stealFocus) {
+                            this.panel.reveal(viewColumn, false);
+                        }
 
                         // Also send onEnterPerformanceMode message
                         setTimeout(() => {

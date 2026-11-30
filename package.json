@@ -184,6 +184,11 @@
           "default": true,
           "description": "Automatically compile .csd instruments when saving. Disable to compile manually via the Compile Cabbage Instrument command."
         },
+        "cabbage.stealFocus": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Controls whether Cabbage automatically brings the other view to the front while you work. When enabled, compiling reveals the instrument UI and gives it keyboard focus, and edits made in the UI reveal the `.csd` editor. When disabled (the default), focus is never taken from the view you are working in: the instrument UI may still be brought to the front when compiling, but it does not receive focus, and `.csd` changes made from the UI are applied in the background without raising the editor.\n\nDouble-clicking a widget in the instrument UI always jumps to its definition in the `.csd` editor, regardless of this setting."
+        },
         "cabbage.propertyPanelPosition": {
           "type": "string",
           "enum": [
