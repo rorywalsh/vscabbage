@@ -429,19 +429,28 @@ Comments are preserved, but whitespace and property ordering may change. -->\n`;
         return true;
     }
     /**
-     * Opens or shows a text document, ensuring it appears in the correct view column
-     * and that focus remains on the previously active document.
+     * Opens a text document, optionally revealing it in the column that
+     * currently holds the .csd editor.
+     *
+     * @param filePath The file to open.
+     * @param reveal When false the document is opened in the background and no
+     *               tab is raised or focused.
      */
-    static async openOrShowTextDocument(filePath: string): Promise<vscode.TextEditor | null> {
+    static async openOrShowTextDocument(filePath: string, reveal: boolean = true): Promise<vscode.TextDocument | null> {
         try {
-            const csdEditor = vscode.window.visibleTextEditors.find(editor => editor.document.fileName.endsWith('.csd'));
-            const viewColumn = csdEditor ? csdEditor.viewColumn : vscode.ViewColumn.One;
             const existingEditor = vscode.window.visibleTextEditors.find(editor => editor.document.fileName === filePath);
 
-            if (existingEditor) { return existingEditor; }
+            if (existingEditor) { return existingEditor.document; }
 
             const document = await vscode.workspace.openTextDocument(filePath);
-            return vscode.window.showTextDocument(document, { preview: false, viewColumn, preserveFocus: true });
+
+            if (reveal) {
+                const csdEditor = vscode.window.visibleTextEditors.find(editor => editor.document.fileName.endsWith('.csd'));
+                const viewColumn = csdEditor ? csdEditor.viewColumn : vscode.ViewColumn.One;
+                await vscode.window.showTextDocument(document, { preview: false, viewColumn, preserveFocus: true });
+            }
+
+            return document;
         } catch (error) {
             console.error(`Failed to open document: ${filePath}`, error);
             return null;
@@ -742,7 +751,43 @@ Comments are preserved, but whitespace and property ordering may change. -->\n`;
                         editor => editor.document.uri.toString() === document.uri.toString()
                     );
 
-                    // If no visible editor found for this document, show it
+                    // If the document is not currently visible (for example, its
+                    // tab is behind the instrument UI in the same editor group),
+                    // edit it in the background. Showing it here would raise the
+                    // .csd tab over the UI on every widget change.
+                    const stealFocus = config.get<boolean>("stealFocus", false);
+                    if (!freshEditor && !stealFocus) {
+                        const currentText = document.getText();
+                        const currentCabbageMatch = currentText.match(cabbageRegexWithWarning) || currentText.match(cabbageRegexWithoutWarning);
+
+                        if (!currentCabbageMatch) {
+                            console.error('ExtensionUtils.updateText: Cabbage section disappeared during edit - aborting');
+                            vscodeOutputChannel.appendLine('ExtensionUtils.updateText: Cabbage section disappeared during edit - aborting');
+                            return;
+                        }
+
+                        const matchStartOffset = currentText.indexOf(currentCabbageMatch[0]);
+                        const matchEndOffset = matchStartOffset + currentCabbageMatch[0].length;
+                        const backgroundEdit = new vscode.WorkspaceEdit();
+                        backgroundEdit.replace(
+                            document.uri,
+                            new vscode.Range(
+                                document.positionAt(matchStartOffset),
+                                document.positionAt(matchEndOffset)
+                            ),
+                            updatedCabbageSection
+                        );
+
+                        const applied = await vscode.workspace.applyEdit(backgroundEdit);
+                        if (!applied && retryCount > 0) {
+                            await new Promise(resolve => setTimeout(resolve, 100));
+                            return ExtensionUtils.updateText(jsonText, cabbageMode, vscodeOutputChannel, highlightDecorationType, lastSavedFileName, panel, defaultProps, retryCount - 1, oldId);
+                        }
+                        return;
+                    }
+
+                    // If no visible editor found for this document, show it.
+                    // This only happens when focus stealing is explicitly enabled.
                     if (!freshEditor) {
                         try {
                             freshEditor = await vscode.window.showTextDocument(document, {
@@ -850,9 +895,10 @@ Comments are preserved, but whitespace and property ordering may change. -->\n`;
         }
 
         if (externalFile) {
-            const externalEditor = await ExtensionUtils.openOrShowTextDocument(externalFile);
-            if (externalEditor) {
-                await ExtensionUtils.updateExternalJsonFile(externalEditor, props, defaultProps, oldId);
+            const stealFocus = vscode.workspace.getConfiguration("cabbage").get<boolean>("stealFocus", false);
+            const externalDocument = await ExtensionUtils.openOrShowTextDocument(externalFile, stealFocus);
+            if (externalDocument) {
+                await ExtensionUtils.updateExternalJsonFile(externalDocument, props, defaultProps, oldId);
             } else {
                 vscodeOutputChannel.append(`Failed to open the external JSON file: ${externalFile}`);
             }
@@ -1221,8 +1267,7 @@ Comments are preserved, but whitespace and property ordering may change. -->\n`;
 
 
 
-    static async updateExternalJsonFile(editor: vscode.TextEditor, props: WidgetProps, defaultProps: WidgetProps, oldId?: string) {
-        const document = editor.document;
+    static async updateExternalJsonFile(document: vscode.TextDocument, props: WidgetProps, defaultProps: WidgetProps, oldId?: string) {
         const originalText = document.getText();
         const parsedExternal = parseJsonc<any>(originalText);
         const isArrayRoot = Array.isArray(parsedExternal);
@@ -1285,13 +1330,26 @@ Comments are preserved, but whitespace and property ordering may change. -->\n`;
             console.error('ExtensionUtils.updateExternalJsonFile: failed to reformat JSON:', formatError);
         }
 
-        await editor.edit(editBuilder => {
-            const entireRange = new vscode.Range(
-                document.positionAt(0),
-                document.positionAt(originalText.length)
-            );
-            editBuilder.replace(entireRange, updatedContent);
-        });
+        const entireRange = new vscode.Range(
+            document.positionAt(0),
+            document.positionAt(originalText.length)
+        );
+
+        const visibleEditor = vscode.window.visibleTextEditors.find(
+            editor => editor.document.uri.toString() === document.uri.toString()
+        );
+
+        if (visibleEditor) {
+            await visibleEditor.edit(editBuilder => {
+                editBuilder.replace(entireRange, updatedContent);
+            });
+        } else {
+            // The document is open but not visible (e.g. its tab is behind the
+            // instrument UI). Edit it in the background so its tab is not raised.
+            const workspaceEdit = new vscode.WorkspaceEdit();
+            workspaceEdit.replace(document.uri, entireRange, updatedContent);
+            await vscode.workspace.applyEdit(workspaceEdit);
+        }
     }
 
 
