@@ -57,15 +57,15 @@ describe('expandUserPath', () => {
 
 describe('normalizeDirForCompare', () => {
     it('strips trailing separators', () => {
-        assert.strictEqual(normalizeDirForCompare('/opt/widgets/', posixEnv), '/opt/widgets');
+        assert.strictEqual(normalizeDirForCompare('/opt/widgets/', posixEnv), path.normalize('/opt/widgets'));
     });
 
     it('case-folds on Windows/macOS but not Linux', () => {
         assert.strictEqual(
             normalizeDirForCompare('/Opt/Widgets', { ...posixEnv, platform: 'darwin' }),
-            '/opt/widgets',
+            path.normalize('/opt/widgets'),
         );
-        assert.strictEqual(normalizeDirForCompare('/Opt/Widgets', posixEnv), '/Opt/Widgets');
+        assert.strictEqual(normalizeDirForCompare('/Opt/Widgets', posixEnv), path.normalize('/Opt/Widgets'));
     });
 });
 
@@ -106,7 +106,7 @@ describe('resolveWidgetDirectoriesForRoot', () => {
     });
 
     it('accepts a widgets directory directly', () => {
-        const widgets = '/assets/cabbage/widgets';
+        const widgets = path.normalize('/assets/cabbage/widgets');
 
         assert.deepStrictEqual(
             resolveWidgetDirectoriesForRoot(widgets, { ...posixEnv, isDirectory: dirSet(widgets) }),
@@ -115,9 +115,11 @@ describe('resolveWidgetDirectoriesForRoot', () => {
     });
 
     it('falls back to the folder itself when it is not a root wrapper', () => {
+        const loose = path.normalize('/loose');
+
         assert.deepStrictEqual(
-            resolveWidgetDirectoriesForRoot('/loose', { ...posixEnv, isDirectory: dirSet('/loose') }),
-            ['/loose'],
+            resolveWidgetDirectoriesForRoot(loose, { ...posixEnv, isDirectory: dirSet(loose) }),
+            [loose],
         );
     });
 
