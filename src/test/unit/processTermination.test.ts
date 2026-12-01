@@ -18,6 +18,7 @@ function source(body: string): string {
 }
 
 const children: ChildProcess[] = [];
+const isWindows = process.platform === 'win32';
 
 /** Spawns a Node child and resolves once it has printed `ready`. */
 async function spawnReady(body: string): Promise<ChildProcess> {
@@ -47,6 +48,16 @@ async function exitOf(child: ChildProcess): Promise<{ code: number | null; signa
     return new Promise((resolve) => {
         child.once('exit', (code, signal) => resolve({ code, signal }));
     });
+}
+
+/**
+ * Asserts that `stopProcess` ended the child by force. Unix reports this as
+ * `SIGKILL`; Windows `taskkill /F` terminates without a Unix signal.
+ */
+async function assertForceKilled(child: ChildProcess): Promise<void> {
+    const { signal } = await exitOf(child);
+    assert.strictEqual(signal, isWindows ? null : 'SIGKILL');
+    assert.strictEqual(isProcessRunning(child), false);
 }
 
 afterEach(() => {
@@ -95,7 +106,15 @@ describe('processTermination', () => {
     });
 
     describe('stopProcess', () => {
-        it('lets a slow cleanup finish instead of escalating to SIGKILL', async () => {
+        it('lets a slow cleanup finish instead of escalating to SIGKILL', async function () {
+            if (isWindows) {
+                // Windows has no SIGTERM for console children: `taskkill`
+                // without /F refuses them, so this scenario cannot be
+                // reproduced. The graceful-then-/F fallback is covered below.
+                this.skip();
+                return;
+            }
+
             // Regression: CabbageApp needs longer than the old fixed 500 ms to
             // close audio devices. Stopping the server used to SIGKILL it
             // mid-cleanup and log `Signal: SIGKILL` / `Exit code: null`.
@@ -124,17 +143,19 @@ describe('processTermination', () => {
             });
 
             assert.strictEqual(outcome, 'forced');
-            const { signal } = await exitOf(child);
-            assert.strictEqual(signal, 'SIGKILL');
-            assert.ok(logs.some((line) => line.includes('200ms')));
+            await assertForceKilled(child);
+            if (isWindows) {
+                assert.ok(logs.some((line) => line.includes('/F')));
+            } else {
+                assert.ok(logs.some((line) => line.includes('200ms')));
+            }
         });
 
         it('skips the graceful phase when forced', async () => {
             const child = await spawnReady(ignoresSigterm);
             const outcome = await stopProcess(child, { force: true });
             assert.strictEqual(outcome, 'forced');
-            const { signal } = await exitOf(child);
-            assert.strictEqual(signal, 'SIGKILL');
+            await assertForceKilled(child);
         });
 
         it('reports an already-exited process without signalling it', async () => {
@@ -145,7 +166,7 @@ describe('processTermination', () => {
 
         it('accepts a bare PID', async () => {
             const child = await spawnReady(cleansUpSlowly(0));
-            assert.strictEqual(await stopProcess(child.pid!, { gracePeriodMs: 2000 }), 'terminated');
+            assert.strictEqual(await stopProcess(child.pid!, { gracePeriodMs: 2000 }), isWindows ? 'forced' : 'terminated');
             assert.strictEqual(isProcessRunning(child.pid!), false);
         });
 
@@ -164,13 +185,13 @@ describe('processTermination', () => {
                 gracePeriodMs: 2000,
                 log: () => { throw new Error('output channel disposed'); },
             });
-            assert.strictEqual(outcome, 'terminated');
+            assert.strictEqual(outcome, isWindows ? 'forced' : 'terminated');
         });
 
         it('falls back to the default grace period for invalid values', async () => {
             const child = await spawnReady(cleansUpSlowly(0));
             const outcome = await stopProcess(child, { gracePeriodMs: Number.POSITIVE_INFINITY });
-            assert.strictEqual(outcome, 'terminated');
+            assert.strictEqual(outcome, isWindows ? 'forced' : 'terminated');
         });
     });
 });
