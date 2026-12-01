@@ -105,6 +105,30 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
+  # macOS shares the Unix process-termination path with Linux, but its own
+  # `darwin` branches (resource paths, app bundles, case folding) are not
+  # exercised by a Linux run. The unit suite is cheap, so cover the third
+  # release platform explicitly.
+  test_unit_macos:
+    name: Unit tests (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Unit tests
+        run: npm run test:unit
+
   test_integration:
     name: Integration tests (Linux)
     runs-on: ubuntu-latest
@@ -716,7 +740,7 @@ jobs:
   # =============================================================================
   # steps to tag and release artifacts
   release:
-    needs: [build_macos, build_windows, build_windows_arm, build_linux, generate_tag, test_unit, test_unit_windows, test_integration, resolve_backend]
+    needs: [build_macos, build_windows, build_windows_arm, build_linux, generate_tag, test_unit, test_unit_windows, test_unit_macos, test_integration, resolve_backend]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, 'no_build') && !contains(github.event.head_commit.message, '[auto-changelog]')
 
