@@ -721,9 +721,9 @@ async function deleteSelectedWidgets() {
 
 /**
  * Aligns or distributes selected widgets based on the specified type.
- * @param {string} type - The type of alignment ('left', 'right', 'top', 'bottom', 'distributeHorizontally', 'distributeVertically').
+ * @param {string} type - The type of alignment ('left', 'centerHorizontally', 'right', 'top', 'centerVertically', 'bottom', 'distributeHorizontally', 'distributeVertically').
  */
-async function alignSelectedWidgets(type) {
+export async function alignSelectedWidgets(type) {
     if (selectedElements.size < 2) return;
     if ((type === 'distributeHorizontally' || type === 'distributeVertically') && selectedElements.size < 3) {
         console.warn("Cabbage: Need at least 3 widgets to distribute");
@@ -757,6 +757,15 @@ async function alignSelectedWidgets(type) {
                 updates.push(item);
             }
         });
+    } else if (type === 'centerHorizontally') {
+        const centerX = (minLeft + maxRight) / 2;
+        selectedWidgets.forEach(item => {
+            const newLeft = Math.round(centerX - item.widget.props.bounds.width / 2);
+            if (item.widget.props.bounds.left !== newLeft) {
+                item.widget.props.bounds.left = newLeft;
+                updates.push(item);
+            }
+        });
     } else if (type === 'right') {
         selectedWidgets.forEach(item => {
             const newLeft = maxRight - item.widget.props.bounds.width;
@@ -769,6 +778,15 @@ async function alignSelectedWidgets(type) {
         selectedWidgets.forEach(item => {
             if (item.widget.props.bounds.top !== minTop) {
                 item.widget.props.bounds.top = minTop;
+                updates.push(item);
+            }
+        });
+    } else if (type === 'centerVertically') {
+        const centerY = (minTop + maxBottom) / 2;
+        selectedWidgets.forEach(item => {
+            const newTop = Math.round(centerY - item.widget.props.bounds.height / 2);
+            if (item.widget.props.bounds.top !== newTop) {
+                item.widget.props.bounds.top = newTop;
                 updates.push(item);
             }
         });
@@ -962,8 +980,10 @@ export function setupFormHandlers() {
 
     // Align Options
     const alignLeftOption = createMenuOption("Align Left", () => alignSelectedWidgets('left'));
+    const alignCenterHorizontallyOption = createMenuOption("Align Center Horizontally", () => alignSelectedWidgets('centerHorizontally'));
     const alignRightOption = createMenuOption("Align Right", () => alignSelectedWidgets('right'));
     const alignTopOption = createMenuOption("Align Top", () => alignSelectedWidgets('top'));
+    const alignCenterVerticallyOption = createMenuOption("Align Center Vertically", () => alignSelectedWidgets('centerVertically'));
     const alignBottomOption = createMenuOption("Align Bottom", () => alignSelectedWidgets('bottom'));
 
     // Distribute Options
@@ -988,8 +1008,10 @@ export function setupFormHandlers() {
     contentContainer.appendChild(unGroupOption);
     contentContainer.appendChild(createSeparator());
     contentContainer.appendChild(alignLeftOption);
+    contentContainer.appendChild(alignCenterHorizontallyOption);
     contentContainer.appendChild(alignRightOption);
     contentContainer.appendChild(alignTopOption);
+    contentContainer.appendChild(alignCenterVerticallyOption);
     contentContainer.appendChild(alignBottomOption);
     contentContainer.appendChild(createSeparator());
     contentContainer.appendChild(distributeHorizontallyOption);
@@ -1191,7 +1213,7 @@ export function setupFormHandlers() {
                         const canAlign = selectedElements.size >= 2;
                         const canDistribute = selectedElements.size >= 3;
 
-                        [alignLeftOption, alignRightOption, alignTopOption, alignBottomOption].forEach(opt => setOptionState(opt, canAlign));
+                        [alignLeftOption, alignCenterHorizontallyOption, alignRightOption, alignTopOption, alignCenterVerticallyOption, alignBottomOption].forEach(opt => setOptionState(opt, canAlign));
                         [distributeHorizontallyOption, distributeVerticallyOption].forEach(opt => setOptionState(opt, canDistribute));
 
                         // Enable/Disable Duplicate
