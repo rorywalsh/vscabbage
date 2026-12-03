@@ -53,6 +53,11 @@ export interface LoadWebviewModuleOptions {
      * ESM source. Used to stub the webview's DOM-heavy dependency graph.
      */
     stubs?: Record<string, string>;
+    /**
+     * Map of exact import specifier to an absolute file path, used to resolve
+     * the stable `cabbage` / `cabbage/*` specifiers used by widget kit files.
+     */
+    aliases?: Record<string, string>;
 }
 
 /**
@@ -61,6 +66,7 @@ export interface LoadWebviewModuleOptions {
  */
 export async function loadWebviewModule(entry: string, options: LoadWebviewModuleOptions = {}): Promise<any> {
     const stubs = options.stubs ?? {};
+    const aliases = options.aliases ?? {};
     const entryPoint = path.isAbsolute(entry) ? entry : path.join(REPO_ROOT, entry);
     const result = await esbuild.build({
         entryPoints: [entryPoint],
@@ -76,6 +82,9 @@ export async function loadWebviewModule(entry: string, options: LoadWebviewModul
                 build.onResolve({ filter: /.*/ }, (args) => {
                     if (Object.prototype.hasOwnProperty.call(stubs, args.path)) {
                         return { path: args.path, namespace: 'webview-stub' };
+                    }
+                    if (Object.prototype.hasOwnProperty.call(aliases, args.path)) {
+                        return { path: aliases[args.path] };
                     }
                     return undefined;
                 });

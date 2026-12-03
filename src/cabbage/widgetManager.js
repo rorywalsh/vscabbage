@@ -115,6 +115,37 @@ export class WidgetManager {
     }
 
     /**
+     * Runs a widget's optional unmount() hook exactly once.
+     *
+     * Widgets are mounted once and then discarded. unmount() is only for
+     * resources that outlive the widget's own DOM subtree: document/window
+     * listeners, timers, observers, animation frames, etc.
+     *
+     * @param {object} widget
+     */
+    static unmountWidget(widget) {
+        if (!widget || widget._cabbageUnmounted) {
+            return;
+        }
+        widget._cabbageUnmounted = true;
+        if (typeof widget.unmount === 'function') {
+            try {
+                widget.unmount();
+            } catch (e) {
+                console.error('Cabbage: widget.unmount() threw', e);
+            }
+        }
+    }
+
+    /**
+     * Unmounts every widget in the global widget registry.
+     * Call this before clearing the DOM during a rebuild.
+     */
+    static unmountAllWidgets() {
+        widgets.forEach((widget) => WidgetManager.unmountWidget(widget));
+    }
+
+    /**
      * Inserts a new widget into the form. This function is called when loading/saving a file 
      * or when adding widgets via right-click in the editor.
      * @param {string} type - The type of widget to insert.
@@ -134,6 +165,12 @@ export class WidgetManager {
         if (!widget) {
             console.error("Failed to create widget of type:", type);
             return;
+        }
+
+        // Acquire the shared VS Code API once, before mount(), so widgets can
+        // use this.vscode in every lifecycle hook.
+        if (typeof acquireVsCodeApi === 'function' && !vscode) {
+            setVSCode(acquireVsCodeApi());
         }
 
         // Attach the instance to the div so future updates can find it, and
@@ -272,9 +309,15 @@ export class WidgetManager {
         widgets.push(widget);
 
 
+        // A widget instance is mounted once, with the mode it was created in.
+        // Mode changes destroy and recreate widgets, so mount() never has to
+        // undo a previous mount.
+        const widgetMode = cabbageMode === 'draggable' ? 'edit' : 'performance';
+        let inPlace = false;
+
         // Append widget to the form
         if (widget.props.type !== "form") {
-            const inPlace = WidgetManager.hasInPlaceRenderer(widget);
+            inPlace = WidgetManager.hasInPlaceRenderer(widget);
             const html = typeof widget.getInnerHTML === 'function'
                 ? widget.getInnerHTML()
                 : '';
@@ -294,28 +337,31 @@ export class WidgetManager {
             }
 
             WidgetManager.appendToMainForm(widgetDiv);
-
-            // mount() is the optional one-time setup hook (creating a canvas,
-            // render root, etc.). It runs after the wrapper is in the document
-            // and after props are merged, so it can use this.widgetDiv and the
-            // final bounds.
-            if (typeof widget.mount === 'function') {
-                try { widget.mount(); } catch (e) { console.error('Cabbage: widget.mount() threw', e); }
-            }
-
-            // In-place renderers own their inner DOM (canvas, Preact, Web
-            // Components, ...), so let them draw now that the wrapper is in the
-            // document. getInnerHTML() may legitimately be omitted entirely.
-            if (inPlace) {
-                try { widget.render(); } catch (e) { console.error('Cabbage: widget.render() threw', e); }
-            }
         } else if (widget.props.type === "form") {
             WidgetManager.setupFormWidget(widget); // Special handling for "form" widgets
         }
 
-        // Handle non-draggable mode setup
-        if (cabbageMode === 'nonDraggable') {
-            WidgetManager.setPerformanceMode(widget, widgetDiv);
+        // mount() is the optional one-time setup hook (creating a canvas,
+        // render root, registering mode-specific listeners, ...). It runs after
+        // the wrapper is in the document and after props are merged, so it can
+        // use this.widgetDiv, this.vscode and the final bounds.
+        if (typeof widget.mount === 'function') {
+            try { widget.mount(widgetDiv, widgetMode); } catch (e) { console.error('Cabbage: widget.mount() threw', e); }
+        }
+
+        // In-place renderers own their inner DOM (canvas, Preact, Web
+        // Components, ...), so let them draw now that the wrapper is in the
+        // document. getInnerHTML() may legitimately be omitted entirely.
+        if (inPlace) {
+            try { widget.render(); } catch (e) { console.error('Cabbage: widget.render() threw', e); }
+        }
+
+        // Pointer-event gating is a performance-mode concern. Apply it after
+        // mount() so widget-specific listener setup cannot leave an inactive or
+        // hidden wrapper swallowing clicks. Forms are excluded because their
+        // wrapper semantics differ.
+        if (widgetMode === 'performance' && widget.props.type !== 'form') {
+            CabbageUtils.applyWidgetPointerEvents(widget, widgetDiv);
         }
 
         // Apply styles and return the widget properties
@@ -398,64 +444,6 @@ export class WidgetManager {
         }
 
         return { isDuplicate: false };
-    }
-
-    /**
-     * Sets up a widget for performance mode by adding appropriate event 
-     * listeners as the widget level.
-     * @param {object} widget - The widget to set up.
-     * @param {HTMLElement} widgetDiv - The widget's corresponding DOM element.
-     */
-    static setPerformanceMode(widget, widgetDiv) {
-        // The framework owns these lifecycle values. Widgets can rely on
-        // this.widgetDiv and this.vscode without assigning them themselves,
-        // and an override cannot forget to do so.
-        widget.widgetDiv = widgetDiv;
-
-        // Pointer-event gating is a performance-mode concern. Apply it before
-        // and after listener setup so widget-specific overrides cannot leave
-        // an inactive/hidden wrapper swallowing clicks. Forms are excluded
-        // because their wrapper semantics differ.
-        const gatePointerEvents = () => {
-            if (widget.props.type !== "form") {
-                CabbageUtils.applyWidgetPointerEvents(widget, widgetDiv);
-            }
-        };
-
-        if (typeof acquireVsCodeApi === 'function') {
-            let vs = vscode;
-            if (!vs) {
-                vs = acquireVsCodeApi();
-                setVSCode(vs);
-            }
-            if (vs) {
-                widget.vscode = vs;
-            }
-
-            gatePointerEvents();
-
-            if (typeof widget.addVsCodeEventListeners === 'function') {
-                widget.addVsCodeEventListeners(widgetDiv, vs);
-            } else if (typeof widget.addEventListeners === 'function') {
-                // addVsCodeEventListeners() is optional; addEventListeners()
-                // works in both environments.
-                widget.addEventListeners(widgetDiv);
-            }
-
-            gatePointerEvents();
-        } else {
-            // Exported plugins never call acquireVsCodeApi(), so they only take
-            // this branch. Otherwise an inactive/hidden widget (e.g. a label
-            // sitting over a slider) still hit-tests and swallows clicks
-            // intended for the widget underneath.
-            gatePointerEvents();
-
-            if (typeof widget.addEventListeners === 'function') {
-                widget.addEventListeners(widgetDiv);
-            }
-
-            gatePointerEvents();
-        }
     }
 
     /**
@@ -609,15 +597,6 @@ export class WidgetManager {
             }
         } else {
             console.error("MainForm not found");
-        }
-
-        // Give the form instance its real DOM element so its mouse listeners
-        // resolve against MainForm rather than the detached widget div.
-        if (formDiv) {
-            widget.vscode = vscode;
-            if (typeof widget.addEventListeners === 'function') {
-                widget.addEventListeners(formDiv);
-            }
         }
 
         // Initialize form event handlers if in vscode mode

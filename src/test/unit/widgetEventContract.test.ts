@@ -78,7 +78,7 @@ describe('widget → backend controlData contract', () => {
         button.props.id = 'play';
         button.props.channels[0].id = 'play';
         button.props.channels[0].range.value = 0;
-        button.addEventListeners(widgetDiv('play'));
+        button.mount(widgetDiv('play'), 'performance');
 
         dispatch(document.getElementById('play') as HTMLDivElement, 'pointerdown');
 
@@ -95,7 +95,7 @@ describe('widget → backend controlData contract', () => {
         checkbox.props.id = 'bypass';
         checkbox.props.channels[0].id = 'bypass';
         checkbox.props.channels[0].range.value = 0;
-        checkbox.addEventListeners(widgetDiv('bypass'));
+        checkbox.mount(widgetDiv('bypass'), 'performance');
 
         dispatch(document.getElementById('bypass') as HTMLDivElement, 'pointerdown');
 
@@ -113,7 +113,7 @@ describe('widget → backend controlData contract', () => {
         option.props.channels[0].id = 'mode';
         option.props.channels[0].range.value = 0;
         option.props.items = ['A', 'B', 'C'];
-        option.addEventListeners(widgetDiv('mode'));
+        option.mount(widgetDiv('mode'), 'performance');
 
         dispatch(document.getElementById('mode') as HTMLDivElement, 'pointerdown');
 
@@ -125,13 +125,24 @@ describe('widget → backend controlData contract', () => {
         });
     });
 
+    it('does not attach performance listeners in edit mode', () => {
+        const button = new Button();
+        button.props.id = 'editPlay';
+        button.props.channels[0].id = 'editPlay';
+        button.mount(widgetDiv('editPlay'), 'edit');
+
+        dispatch(document.getElementById('editPlay') as HTMLDivElement, 'pointerdown');
+
+        assert.strictEqual(messages.length, 0, 'edit-mode mounts must not register performance listeners');
+    });
+
     it('an inactive button emits no controlData on pointerdown', () => {
         const button = new Button();
         button.props.id = 'muted';
         button.props.channels[0].id = 'muted';
         button.props.channels[0].range.value = 0;
         button.props.active = false;
-        button.addEventListeners(widgetDiv('muted'));
+        button.mount(widgetDiv('muted'), 'performance');
 
         dispatch(document.getElementById('muted') as HTMLDivElement, 'pointerdown');
 

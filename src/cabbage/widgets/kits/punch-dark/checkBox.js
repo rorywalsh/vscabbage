@@ -138,14 +138,11 @@ export class PunchCheckbox {
             </label>`;
     }
 
-    addVsCodeEventListeners(widgetDiv, vscode) {
-        this.vscode = vscode;
-        this.widgetDiv = widgetDiv;
-        this.widgetDiv.style.pointerEvents = this.props.active ? "auto" : "none";
-        this.addEventListeners(widgetDiv);
-    }
 
-    addEventListeners(widgetDiv) {
+    mount(widgetDiv, mode) {
+        if (mode !== 'performance') {
+            return;
+        }
         if (widgetDiv.dataset.punchBound === "1") {
             return;
         }
@@ -194,5 +191,4 @@ export class PunchCheckbox {
             }
             sendValue(this, next, "complete");
         });
-    }
-}
+    }}

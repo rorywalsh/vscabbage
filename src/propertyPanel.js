@@ -1940,28 +1940,6 @@ export class PropertyPanel {
     }
 
     /** 
-     * Static method to reattach event listeners to widgets.
-     * @param widget - The widget to which listeners are attached.
-     * @param widgetDiv - The widget's DOM element.
-     */
-    static reattachListeners(widget, widgetDiv) {
-        let vscode;
-        if (typeof acquireVsCodeApi === 'function') {
-            // Acquire VSCode API if not already available
-            if (!vscode) {
-                vscode = acquireVsCodeApi();
-            }
-            if (typeof widget.addVsCodeEventListeners === 'function') {
-                widget.addVsCodeEventListeners(widgetDiv, vscode); // Attach VSCode event listeners to widget
-            }
-        } else if (widget.props.type !== "form") {
-            if (typeof widget.addEventListeners === 'function') {
-                widget.addEventListeners(widgetDiv); // Attach standard event listeners if not a form
-            }
-        }
-    }
-
-    /** 
      * Static method to update the panel with new properties and events.
      * @param vscode - The VSCode API instance.
      * @param input - The input object or array of objects with property updates.

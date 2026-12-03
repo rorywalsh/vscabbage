@@ -581,15 +581,10 @@ export class XyPad {
         return html;
     }
 
-    addVsCodeEventListeners(widgetDiv, vs) {
-        this.vscode = vs;
-        // Save reference to the widget div so we can toggle pointer-events when `active` changes
-        this.widgetDiv = widgetDiv;
-        this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-        this.addEventListeners(widgetDiv);
-    }
-
-    addEventListeners(widgetDiv) {
+    mount(widgetDiv, mode) {
+        if (mode !== 'performance') {
+            return;
+        }
         widgetDiv.addEventListener("pointerdown", this.pointerDown.bind(this));
 
         // Prevent context menu on right-click
@@ -598,7 +593,6 @@ export class XyPad {
             return false;
         });
     }
-
     updateTrajectoryLine() {
         const padDiv = CabbageUtils.getWidgetDiv(this.props);
         if (!padDiv) return;
@@ -708,5 +702,15 @@ export class XyPad {
         }
         this.velocityX = 0;
         this.velocityY = 0;
+    }
+
+    unmount() {
+        this.stopAnimation();
+        if (this.boundPointerMove) {
+            window.removeEventListener("pointermove", this.boundPointerMove);
+        }
+        if (this.boundPointerUp) {
+            window.removeEventListener("pointerup", this.boundPointerUp);
+        }
     }
 }

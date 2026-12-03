@@ -204,14 +204,11 @@ export class IllumVerticalSlider {
             </div>`;
     }
 
-    addVsCodeEventListeners(widgetDiv, vscode) {
-        this.vscode = vscode;
-        this.widgetDiv = widgetDiv;
-        this.widgetDiv.style.pointerEvents = this.props.active ? "auto" : "none";
-        this.addEventListeners(widgetDiv);
-    }
 
-    addEventListeners(widgetDiv) {
+    mount(widgetDiv, mode) {
+        if (mode !== 'performance') {
+            return;
+        }
         if (widgetDiv.dataset.illumBound === "1") {
             return;
         }
@@ -245,5 +242,4 @@ export class IllumVerticalSlider {
             () => getValue(this.props),
             (next) => setValue(this, next, "complete"),
         );
-    }
-}
+    }}

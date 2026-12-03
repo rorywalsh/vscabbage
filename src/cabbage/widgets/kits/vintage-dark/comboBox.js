@@ -204,14 +204,11 @@ export class VintageComboBox {
             </div>`;
     }
 
-    addVsCodeEventListeners(widgetDiv, vscode) {
-        this.vscode = vscode;
-        this.widgetDiv = widgetDiv;
-        this.widgetDiv.style.pointerEvents = this.props.active ? "auto" : "none";
-        this.addEventListeners(widgetDiv);
-    }
 
-    addEventListeners(widgetDiv) {
+    mount(widgetDiv, mode) {
+        if (mode !== 'performance') {
+            return;
+        }
         if (widgetDiv.dataset.vintageBound === "1") {
             return;
         }
@@ -255,5 +252,4 @@ export class VintageComboBox {
             sendValue(this, messageValue, "complete");
             CabbageUtils.updateInnerHTML(this.props, this);
         });
-    }
-}
+    }}

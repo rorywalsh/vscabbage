@@ -296,14 +296,10 @@ export class HorizontalSlider {
     }
   }
 
-  addVsCodeEventListeners(widgetDiv, vs) {
-    this.vscode = vs;
-    this.widgetDiv = widgetDiv;
-    this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-    this.addEventListeners(widgetDiv);
-  }
-
-  addEventListeners(widgetDiv) {
+  mount(widgetDiv, mode) {
+    if (mode !== 'performance') {
+      return;
+    }
     this.widgetDiv = widgetDiv;
     this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
     widgetDiv.addEventListener("pointerdown", this.pointerDown.bind(this));
@@ -312,7 +308,6 @@ export class HorizontalSlider {
     widgetDiv.addEventListener("mouseleave", this.mouseLeave.bind(this));
     widgetDiv.HorizontalSliderInstance = this;
   }
-
   pointerMove(evt) {
     if (!this.props.visible) {
       return '';

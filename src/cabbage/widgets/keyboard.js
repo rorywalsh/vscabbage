@@ -326,43 +326,30 @@ export class MidiKeyboard {
     CabbageUtils.updateInnerHTML(this.props, this);
   }
 
-  addVsCodeEventListeners(widgetDiv, vscode) {
-    // Remove any existing listeners first to prevent duplicates
-    this.removeListeners();
+  mount(widgetDiv, mode) {
+    if (mode !== 'performance') {
+      return;
+    }
 
-    this.vscode = vscode;
-    this.widgetDiv = widgetDiv;
-    this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-    this.debugLog('addVsCodeEventListeners', {
-      pointerEvents: this.widgetDiv.style.pointerEvents,
-    });
-
-    // Add pointer event listeners for keyboard keys using bound references
-    widgetDiv.addEventListener("pointerdown", this.boundPointerDown);
-    widgetDiv.addEventListener("pointerup", this.boundPointerUp);
-    widgetDiv.addEventListener("pointermove", this.boundPointerMove);
-    widgetDiv.addEventListener("pointerleave", this.boundPointerLeave, true);
-    document.addEventListener("midiEvent", this.boundMidiMessageListener);
-
-    this.listenersAdded = true;
-
-    // Re-render after a short delay to ensure the div has its width CSS applied
-    // This fixes the issue where octaves are calculated before the div width is set
-    requestAnimationFrame(() => {
-      CabbageUtils.updateInnerHTML(this.props, this);
-    });
-  }
-
-  addEventListeners(widgetDiv) {
     // Remove any existing listeners first to prevent duplicates
     this.removeListeners();
 
     this.widgetDiv = widgetDiv;
     this.addListeners(widgetDiv);
     this.listenersAdded = true;
-    this.debugLog('addEventListeners');
+    this.debugLog('mount', {
+      pointerEvents: this.widgetDiv.style.pointerEvents,
+    });
 
-    CabbageUtils.updateInnerHTML(this.props, this);
+    // Re-render after a short delay to ensure the div has its width CSS
+    // applied. This fixes octave calculation before the div width is set.
+    requestAnimationFrame(() => {
+      CabbageUtils.updateInnerHTML(this.props, this);
+    });
+  }
+
+  unmount() {
+    this.removeListeners();
   }
 
   midiMessageListener(event) {

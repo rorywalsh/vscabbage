@@ -48,16 +48,6 @@ export class TextEditor {
         this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    addVsCodeEventListeners(widgetDiv, vs) {
-        this.vscode = vs;
-        this.widgetDiv = widgetDiv;
-        this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-    }
-
-    addEventListeners(widgetDiv) {
-        // Add any necessary event listeners here
-    }
-
     getInnerHTML() {
         const fontSize = this.props.style.fontSize === "auto" ? Math.max(this.props.bounds.height * 0.8, 12) : this.props.style.fontSize;
         const alignMap = {

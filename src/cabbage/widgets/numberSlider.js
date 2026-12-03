@@ -77,12 +77,11 @@ export class NumberSlider {
         this.props = CabbageUtils.createReactiveProps(this, this.props, { lazyPath: true, mode: 'change' });
     }
 
-    addVsCodeEventListeners(widgetDiv, vs) {
-        this.vscode = vs;
-        this.addEventListeners(widgetDiv);
-    }
 
-    addEventListeners(widgetDiv) {
+    mount(widgetDiv, mode) {
+        if (mode !== 'performance') {
+            return;
+        }
         this.widgetDiv = widgetDiv;
         // ensure initial pointer-events reflects visible && active
         try { this.widgetDiv.style.pointerEvents = (this.props.visible && this.props.active) ? 'auto' : 'none'; } catch (e) { }
@@ -90,7 +89,6 @@ export class NumberSlider {
         widgetDiv.addEventListener("pointerdown", this.pointerDown.bind(this));
         widgetDiv.addEventListener("dblclick", this.doubleClick.bind(this)); // Add double-click event listener
     }
-
     pointerDown(event) {
         const channelId = CabbageUtils.getChannelId(this.props);
         const range = CabbageUtils.getChannelRange(this.props, 0, 'drag');

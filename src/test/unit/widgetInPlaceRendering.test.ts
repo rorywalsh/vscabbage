@@ -10,6 +10,7 @@ class InPlaceWidget {
     props: any;
     widgetDiv: HTMLElement | null = null;
     renderCount = 0;
+    unmountCalls = 0;
 
     constructor() {
         this.props = {
@@ -37,6 +38,10 @@ class InPlaceWidget {
         const value = this.props.channels[0].range.value;
         this.widgetDiv.textContent = `render:${value}`;
     }
+
+    unmount() {
+        this.unmountCalls += 1;
+    }
 }
 
 class InPlaceHtmlWidget extends InPlaceWidget {
@@ -57,18 +62,20 @@ class InPlaceCanvasWidget extends InPlaceWidget {
     mountCalls = 0;
     mountHadWidgetDiv = false;
     mountBounds: any = null;
+    mountMode = '';
 
     constructor() {
         super();
         this.props.type = 'inPlaceCanvasWidget';
     }
 
-    mount() {
+    mount(widgetDiv: HTMLElement, mode: string) {
         // A canvas-style widget may omit getInnerHTML(). mount() should see the
-        // wrapper and the merged bounds, and should run only once.
+        // wrapper, merged bounds and fixed mode, and should run only once.
         this.mountCalls += 1;
-        this.mountHadWidgetDiv = !!this.widgetDiv;
+        this.mountHadWidgetDiv = this.widgetDiv === widgetDiv;
         this.mountBounds = { ...this.props.bounds };
+        this.mountMode = mode;
     }
 }
 
@@ -199,6 +206,17 @@ describe('widget in-place rendering lifecycle', () => {
         assert.strictEqual(div.style.height, '70px');
     });
 
+    it('unmounts every widget once during a rebuild', async () => {
+        await WidgetManager.insertWidget('inPlaceWidget', widgetProps('inPlaceWidget'), '');
+        const div = document.getElementById('dom1') as HTMLElement;
+        const widget = (div as any).cabbageInstance;
+
+        WidgetManager.unmountAllWidgets();
+        WidgetManager.unmountAllWidgets();
+
+        assert.strictEqual(widget.unmountCalls, 1);
+    });
+
     it('updates a mount() widget that omits getInnerHTML()', async () => {
         await WidgetManager.insertWidget('inPlaceCanvasWidget', widgetProps('inPlaceCanvasWidget'), '');
 
@@ -207,7 +225,8 @@ describe('widget in-place rendering lifecycle', () => {
         const rendersAfterInsert = widget.renderCount;
 
         assert.strictEqual(widget.mountCalls, 1, 'mount should run once during insertion');
-        assert.strictEqual(widget.mountHadWidgetDiv, true, 'mount should see this.widgetDiv');
+        assert.strictEqual(widget.mountHadWidgetDiv, true, 'mount should receive this.widgetDiv');
+        assert.strictEqual(widget.mountMode, 'edit', 'mount should receive the fixed instance mode');
         assert.deepStrictEqual(
             widget.mountBounds,
             { top: 10, left: 20, width: 120, height: 60 },
@@ -226,5 +245,9 @@ describe('widget in-place rendering lifecycle', () => {
         assert.strictEqual(widget.renderCount, rendersAfterInsert + 1);
         assert.strictEqual(div.style.width, '160px');
         assert.strictEqual(div.style.height, '80px');
+
+        WidgetManager.unmountWidget(widget);
+        WidgetManager.unmountWidget(widget);
+        assert.strictEqual(widget.unmountCalls, 1, 'unmount should run at most once');
     });
 });

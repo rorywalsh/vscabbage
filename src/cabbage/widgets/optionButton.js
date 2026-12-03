@@ -126,14 +126,11 @@ export class OptionButton {
     }
   }
 
-  addVsCodeEventListeners(widgetDiv, vs) {
-    this.vscode = vs;
-    this.widgetDiv = widgetDiv;
-    this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-    this.addEventListeners(widgetDiv);
-  }
 
-  addEventListeners(widgetDiv) {
+  mount(widgetDiv, mode) {
+    if (mode !== 'performance') {
+      return;
+    }
     widgetDiv.addEventListener("pointerup", this.pointerUp.bind(this));
     widgetDiv.addEventListener("pointerdown", this.pointerDown.bind(this));
     widgetDiv.addEventListener("mousemove", this.handleMouseMove.bind(this));
@@ -146,7 +143,6 @@ export class OptionButton {
       CabbageUtils.updateInnerHTML(this.props, this);
     });
   }
-
   getInnerHTML() {
     const alignMap = {
       'left': 'start',

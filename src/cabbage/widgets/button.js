@@ -174,14 +174,10 @@ export class Button {
     }
   }
 
-  addVsCodeEventListeners(widgetDiv, vs) {
-    this.vscode = vs;
-    this.widgetDiv = widgetDiv;
-    this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-    this.addEventListeners(widgetDiv);
-  }
-
-  addEventListeners(widgetDiv) {
+  mount(widgetDiv, mode) {
+    if (mode !== 'performance') {
+      return;
+    }
     widgetDiv.addEventListener("pointerup", this.pointerUp.bind(this));
     widgetDiv.addEventListener("pointerdown", this.pointerDown.bind(this));
     widgetDiv.addEventListener("mousemove", this.handleMouseMove.bind(this));
@@ -190,7 +186,6 @@ export class Button {
       CabbageUtils.updateInnerHTML(this.props, this);
     });
   }
-
   getInnerHTML() {
     // Use defaultValue for visual state when value is null
     const currentValue = this.props.channels[0].range.value !== null ? this.props.channels[0].range.value : CabbageUtils.getChannelRange(this.props, 0, 'click').defaultValue;
