@@ -853,6 +853,9 @@ window.addEventListener('message', async (event) => {
                 WidgetManager.pendingWidgets.clear();
             }
 
+            // Let widgets release external listeners/timers before the DOM goes
+            WidgetManager.unmountAllWidgets();
+
             // Clear the widgets array BEFORE removing MainForm
             // This prevents updateWidget from finding widgets in the array during rebuild
             widgets.length = 0;
@@ -887,6 +890,9 @@ window.addEventListener('message', async (event) => {
             if (WidgetManager.pendingWidgets) {
                 WidgetManager.pendingWidgets.clear();
             }
+
+            // Let widgets release external listeners/timers before the DOM goes
+            WidgetManager.unmountAllWidgets();
 
             // Clear the widgets array BEFORE removing MainForm
             widgets.length = 0;
@@ -956,6 +962,9 @@ window.addEventListener('message', async (event) => {
             if (WidgetManager.pendingWidgets) {
                 WidgetManager.pendingWidgets.clear();
             }
+
+            // Let widgets release external listeners/timers before the DOM goes
+            WidgetManager.unmountAllWidgets();
 
             // Clear the widgets array BEFORE removing MainForm
             widgets.length = 0;

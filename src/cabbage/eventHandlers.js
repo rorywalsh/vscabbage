@@ -302,6 +302,8 @@ async function groupSelectedWidgets() {
             if (widgetIndex === -1) {
                 widgetIndex = widgets.findIndex(w => w && w.props && CabbageUtils.getWidgetDivId(w.props) === childDivId);
             }
+            WidgetManager.unmountWidget(widget);
+
             if (widgetIndex !== -1) {
                 widgets.splice(widgetIndex, 1);
             } else {
@@ -706,6 +708,7 @@ async function deleteSelectedWidgets() {
     selectedElements.forEach(el => {
         const widget = widgets.find(w => w.props.id === el.id || CabbageUtils.getChannelId(w.props, 0) === el.id);
         if (widget) {
+            WidgetManager.unmountWidget(widget);
             const index = widgets.indexOf(widget);
             if (index > -1) {
                 widgets.splice(index, 1);

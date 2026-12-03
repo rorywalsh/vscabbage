@@ -25,7 +25,7 @@ import { CabbageUtils } from "cabbage/utils.js";
  * 3. Update the props object with your widget's default properties
  * 4. Implement getInnerHTML() to return your widget's HTML/SVG, or implement
  *    render() if the widget renders its own DOM in place
- * 5. Add any custom event listeners in addEventListeners() if needed
+ * 5. Add any custom event listeners in mount() if needed
  * 6. If your widget receives value updates from Csound (via cabbageSetValue):
  *    - Access the value using: this.props.channels[0].range.value
  *    - Implement render() to redraw/rerender when the value changes
@@ -34,8 +34,9 @@ import { CabbageUtils } from "cabbage/utils.js";
  *
  * The framework assigns this.vscode and this.widgetDiv, and manages the
  * wrapper's pointer-events in performance mode. It calls getInnerHTML() (if
- * present) once during insertion and render() whenever an in-place
- * renderer needs to redraw.
+ * present) once during insertion, mount(widgetDiv, mode) once to attach the
+ * widget and its listeners, render() whenever the widget needs to redraw, and
+ * unmount() when the instance is discarded.
  */
 export class CustomWidgetTemplate {
     /**
@@ -149,8 +150,8 @@ export class CustomWidgetTemplate {
      *
      * this.widgetDiv is assigned by the framework before the first call, so
      * there is no need to look the wrapper up with CabbageUtils.getWidgetDiv().
-     * Do not attach event listeners here: addEventListeners() is called once,
-     * in performance mode only, after this initial render.
+     * Do not attach event listeners here: mount() is called once, before the
+     * first render.
      *
      * @public
      */
@@ -183,35 +184,37 @@ export class CustomWidgetTemplate {
     // }
 
     /**
-     * Adds VS Code-specific event listeners to the widget.
+     * Attaches the widget to its wrapper and registers listeners.
      *
-     * This method is optional. The framework assigns this.vscode and
-     * this.widgetDiv, and applies wrapper pointer-events, so this override only
-     * needs to add listeners that differ from addEventListeners(). If it is not
-     * defined, the framework calls addEventListeners() in both environments.
+     * Called once, after props are merged and the wrapper is in the form.
+     * `mode` is either `'edit'` or `'performance'`. Register listeners only for
+     * the modes in which they should run; the framework handles dragging in
+     * edit mode. `this.widgetDiv` and `this.vscode` are already assigned.
      *
-     * @param {HTMLElement} widgetDiv - The DOM element for this widget
-     * @param {Object} vs - VS Code API instance
+     * @param {HTMLElement} widgetDiv - The widget's wrapper element
+     * @param {'edit'|'performance'} mode - The current Cabbage mode
      */
-    addVsCodeEventListeners(widgetDiv, vs) {
-        this.addEventListeners(widgetDiv);
-    }
+    mount(widgetDiv, mode) {
+        if (mode !== 'performance') {
+            return;
+        }
 
-    /**
-     * Adds general event listeners to the widget.
-     *
-     * This is called in performance mode only. The framework sets
-     * this.vscode and this.widgetDiv before calling it. Override this method to
-     * add custom event handling for your widget. The base implementation adds
-     * a pointerdown event for automation support.
-     *
-     * @param {HTMLElement} widgetDiv - The DOM element for this widget
-     */
-    addEventListeners(widgetDiv) {
         widgetDiv.addEventListener("pointerdown", (evt) => {
             CabbageUtils.handleMouseDown(evt, this.props, this.parameterIndex, this.vscode);
         });
     }
+
+    /**
+     * Releases resources that outlive the widget's own DOM subtree.
+     *
+     * Optional. Implement this if mount() registers document/window listeners,
+     * timers, observers or animation frames. Called once when the widget is
+     * discarded; listeners attached to the widget's own subtree do not need
+     * explicit cleanup.
+     */
+    // unmount() {
+    //     window.removeEventListener(...);
+    // }
 
     /**
      * Generates the inner HTML for the widget.

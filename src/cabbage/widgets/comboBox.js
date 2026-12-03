@@ -150,21 +150,16 @@ export class ComboBox {
         CabbageUtils.updateInnerHTML(this.props, this);
     }
 
-    addVsCodeEventListeners(widgetDiv, vs) {
-        this.vscode = vs;
-        this.widgetDiv = widgetDiv;
-        this.widgetDiv.style.pointerEvents = (this.props.visible && this.props.active) ? 'auto' : 'none';
-        this.addEventListeners(widgetDiv);
-    }
 
-    addEventListeners(widgetDiv) {
+    mount(widgetDiv, mode) {
+        if (mode !== 'performance') {
+            return;
+        }
         this.widgetDiv = widgetDiv;
 
-        // Register at most once per instance. addEventListeners can be called
-        // from both connectedCallback and addVsCodeEventListeners, and the
-        // document-level pointerdown listener would otherwise leak and keep
-        // firing after this widget has been rebuilt (e.g. after reloading with
-        // a widget kit active).
+        // Register at most once per instance. The document-level pointerdown
+        // listener would otherwise leak and keep firing after this widget has
+        // been rebuilt (e.g. after reloading with a widget kit active).
         if (!this.pointerDownHandler) {
             this.pointerDownHandler = this.pointerDown.bind(this);
             widgetDiv.addEventListener("pointerdown", this.pointerDownHandler);
@@ -176,7 +171,6 @@ export class ComboBox {
 
         widgetDiv.ComboBoxInstance = this;
     }
-
     /**
      * Removes the listeners this instance owns. Called when the DOM element no
      * longer belongs to this widget instance so a stale ComboBox can never
@@ -191,6 +185,10 @@ export class ComboBox {
         }
         this.pointerDownHandler = null;
         this.clickOutsideHandler = null;
+    }
+
+    unmount() {
+        this.detachEventListeners();
     }
 
     createDropdown() {

@@ -105,18 +105,14 @@ export class Checkbox {
     this.toggle();
   }
 
-  addVsCodeEventListeners(widgetDiv, vscode) {
-    this.vscode = vscode;
-    this.widgetDiv = widgetDiv;
-    this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-    this.addEventListeners(widgetDiv);
-  }
 
-  addEventListeners(widgetDiv) {
+  mount(widgetDiv, mode) {
+    if (mode !== 'performance') {
+      return;
+    }
     widgetDiv.addEventListener("pointerdown", this.pointerDown.bind(this));
     widgetDiv.VerticalSliderInstance = this;
   }
-
   getInnerHTML() {
     // Use defaultValue for visual state when value is null
     const range = CabbageUtils.getChannelRange(this.props, 0, 'click');

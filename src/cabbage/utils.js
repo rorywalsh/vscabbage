@@ -250,7 +250,7 @@ export class CabbageUtils {
    * while the widget is hidden or inactive - otherwise it swallows clicks
    * meant for whatever sits underneath. The WidgetManager applies this for all
    * widgets in performance mode, so widgets no longer need to duplicate it in
-   * addVsCodeEventListeners().
+   * mount().
    *
    * @param {Object} widget - The widget instance (uses widget.props/widgetDiv).
    * @param {HTMLElement} [widgetDiv] - Wrapper to update; defaults to widget.widgetDiv.

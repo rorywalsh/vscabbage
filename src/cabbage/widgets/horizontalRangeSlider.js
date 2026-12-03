@@ -235,21 +235,16 @@ export class HorizontalRangeSlider {
     }
   }
 
-  addVsCodeEventListeners(widgetDiv, vs) {
-    this.vscode = vs;
-    this.widgetDiv = widgetDiv;
-    this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-    this.addEventListeners(widgetDiv);
-  }
-
-  addEventListeners(widgetDiv) {
+  mount(widgetDiv, mode) {
+    if (mode !== 'performance') {
+      return;
+    }
     widgetDiv.addEventListener("pointerdown", this.pointerDown.bind(this));
     widgetDiv.addEventListener("dblclick", this.doubleClick.bind(this));
     widgetDiv.addEventListener("mouseenter", this.mouseEnter.bind(this));
     widgetDiv.addEventListener("mouseleave", this.mouseLeave.bind(this));
     widgetDiv.HorizontalSliderInstance = this;
   }
-
   pointerMove({ clientX }) {
     if (!this.props.visible) {
       return '';

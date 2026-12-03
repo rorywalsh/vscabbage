@@ -91,7 +91,7 @@ export class GenTable {
 
 
 
-    mount() {
+    mount(widgetDiv, mode) {
         // Create main canvas element
         this.canvas = document.createElement('canvas');
         this.canvas.width = Number(this.props.bounds.width);
@@ -103,16 +103,11 @@ export class GenTable {
         this.waveformCanvas.width = Number(this.props.bounds.width);
         this.waveformCanvas.height = Number(this.props.bounds.height);
         this.waveformCtx = this.waveformCanvas.getContext('2d');
-    }
 
-    addVsCodeEventListeners(widgetDiv, vs) {
-        this.vscode = vs;
-        this.widgetDiv = widgetDiv;
-        this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-        this.addEventListeners(widgetDiv);
-    }
+        if (mode !== 'performance') {
+            return;
+        }
 
-    addEventListeners(widgetDiv) {
         if (this.props.selectableRegions) {
             widgetDiv.addEventListener("pointerdown", this.onPointerDown.bind(this));
             widgetDiv.addEventListener("pointermove", this.onPointerMove.bind(this));
@@ -429,9 +424,8 @@ export class GenTable {
 
         // Attach the canvas directly to the wrapper. The framework has already
         // positioned and sized the wrapper, so the canvas can fill it exactly.
-        // Event listeners are attached separately by addEventListeners() in
-        // performance mode; render() must not attach them (it also runs in
-        // edit mode and on every value update).
+        // Event listeners are attached by mount() in performance mode; render()
+        // must not attach them (it also runs in edit mode and on every update).
         const widgetElement = this.widgetDiv || CabbageUtils.getWidgetDiv(this.props);
         if (widgetElement) {
             widgetElement.style.left = '0px';

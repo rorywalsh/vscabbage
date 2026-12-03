@@ -191,14 +191,11 @@ export class VintageButton {
             </div>`;
     }
 
-    addVsCodeEventListeners(widgetDiv, vscode) {
-        this.vscode = vscode;
-        this.widgetDiv = widgetDiv;
-        this.widgetDiv.style.pointerEvents = this.props.active ? "auto" : "none";
-        this.addEventListeners(widgetDiv);
-    }
 
-    addEventListeners(widgetDiv) {
+    mount(widgetDiv, mode) {
+        if (mode !== 'performance') {
+            return;
+        }
         if (widgetDiv.dataset.vintageBound === "1") {
             return;
         }
@@ -304,5 +301,4 @@ export class VintageButton {
             event.preventDefault();
             setMomentary(false);
         });
-    }
-}
+    }}

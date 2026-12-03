@@ -62,20 +62,15 @@ export class Label {
         this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    addVsCodeEventListeners(widgetDiv, vs) {
-        this.vscode = vs;
-        this.widgetDiv = widgetDiv;
-        // Disable pointer events when the label is hidden or inactive
-        this.widgetDiv.style.pointerEvents = (this.props.visible && this.props.active) ? 'auto' : 'none';
-        this.addEventListeners(widgetDiv);
-    }
 
-    addEventListeners(widgetDiv) {
+    mount(widgetDiv, mode) {
+        if (mode !== 'performance') {
+            return;
+        }
         widgetDiv.addEventListener("pointerdown", (evt) => {
             CabbageUtils.handleMouseDown(evt, this.props, this.parameterIndex, this.vscode);
         });
     }
-
     /**
      * Measures single-line text width at the reference size. Canvas
      * measurement scales linearly with font size for a given family.

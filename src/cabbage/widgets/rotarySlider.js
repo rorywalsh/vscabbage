@@ -351,14 +351,10 @@ export class RotarySlider {
     }
   }
 
-  addVsCodeEventListeners(widgetDiv, vs) {
-    this.vscode = vs;
-    this.widgetDiv = widgetDiv;
-    this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-    this.addEventListeners(widgetDiv);
-  }
-
-  addEventListeners(widgetDiv) {
+  mount(widgetDiv, mode) {
+    if (mode !== 'performance') {
+      return;
+    }
     this.widgetDiv = widgetDiv;
     widgetDiv.addEventListener("pointerdown", this.pointerDown.bind(this));
     widgetDiv.addEventListener("dblclick", this.doubleClick.bind(this));
@@ -366,7 +362,6 @@ export class RotarySlider {
     widgetDiv.addEventListener("mouseleave", this.mouseLeave.bind(this));
     widgetDiv.RotarySliderInstance = this;
   }
-
   pointerMove({ clientY }) {
     if (!this.props.visible) {
       return '';

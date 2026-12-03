@@ -63,12 +63,11 @@ export class Form {
     return getCabbageMode() !== 'draggable';
   }
 
-  addVsCodeEventListeners(widgetDiv, vs) {
-    this.vscode = vs;
-    this.addEventListeners(widgetDiv);
-  }
+  mount(widgetDiv, mode) {
+    if (mode !== 'performance') {
+      return;
+    }
 
-  addEventListeners(widgetDiv) {
     const formDiv = this.resolveFormElement(widgetDiv);
     if (!formDiv) {
       return;
@@ -90,6 +89,10 @@ export class Form {
     formDiv.addEventListener('pointerenter', this.boundPointerEnter);
     formDiv.addEventListener('pointerleave', this.boundPointerLeave);
     formDiv.addEventListener('contextmenu', this.boundContextMenu);
+  }
+
+  unmount() {
+    this.removeEventListeners();
   }
 
   removeEventListeners() {

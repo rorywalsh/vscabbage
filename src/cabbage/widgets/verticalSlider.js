@@ -249,14 +249,10 @@ export class VerticalSlider {
     }
   }
 
-  addVsCodeEventListeners(widgetDiv, vs) {
-    this.vscode = vs;
-    this.widgetDiv = widgetDiv;
-    this.widgetDiv.style.pointerEvents = this.props.active ? 'auto' : 'none';
-    this.addEventListeners(widgetDiv);
-  }
-
-  addEventListeners(widgetDiv) {
+  mount(widgetDiv, mode) {
+    if (mode !== 'performance') {
+      return;
+    }
     this.widgetDiv = widgetDiv;
     widgetDiv.addEventListener("pointerdown", this.pointerDown.bind(this));
     widgetDiv.addEventListener("dblclick", this.doubleClick.bind(this));
@@ -264,7 +260,6 @@ export class VerticalSlider {
     widgetDiv.addEventListener("mouseleave", this.mouseLeave.bind(this));
     widgetDiv.VerticalSliderInstance = this;
   }
-
   doubleClick(evt) {
     // Don't reset in edit mode (draggable mode)
     if (getCabbageMode() === 'draggable') {

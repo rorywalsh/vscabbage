@@ -187,9 +187,10 @@ Webview `CabbageUtils` / `CabbageColours` (loaded from the plain-ESM source via 
 - `findValidId` (jsdom): closest ancestor div id, direct div id, missing target → `null`.
 - `CabbageColours`: RGB(A)/hex conversion, inversion, alpha, named colours, lighten/darken.
 
-### `widgetEventContract.test.ts` — 5 tests
+### `widgetEventContract.test.ts` — 6 tests
 Webview widget → backend message contract (real widget classes loaded via the esbuild harness).
 - `button`/`checkBox`/`optionButton` pointer events emit `controlData` with the right `channel`, `value`, and `gesture`.
+- Edit-mode mounts do not register performance listeners.
 - An inactive button emits no `controlData`.
 - A label's background rect sets `pointer-events="none"` when inactive and `"all"` when active.
 
@@ -198,7 +199,7 @@ Widget lifecycle for in-place renderers (canvas, Preact/React, Web Components).
 - A widget with `render()` but no `getInnerHTML()` inserts successfully.
 - `this.widgetDiv` is assigned before the first `render()`.
 - Value-only and full `widgetJson` updates call `render()` instead of replacing `innerHTML`.
-- A widget with `mount()` may also omit `getInnerHTML()`.
+- `mount(widgetDiv, mode)` receives the wrapper, merged bounds and fixed mode; `unmount()` runs at most once.
 
 ### `numberSliderLabel.test.ts` — 6 tests
 `numberSlider` static label rendering (real widget class loaded via the esbuild harness).
