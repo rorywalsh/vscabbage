@@ -5,7 +5,7 @@
 // Import necessary modules and utilities
 import { widgetConstructors, getBuiltinWidgetTypes, getCustomWidgetTypes, getCustomWidgetCategories, getActiveKitExtraWidgetTypes, getActiveWidgetKitName } from "./widgetTypes.js";
 import { CabbageUtils, CabbageColours } from "../cabbage/utils.js";
-import { vscode, cabbageMode, widgets } from "../cabbage/sharedState.js";
+import { vscode, setVSCode, cabbageMode, widgets } from "../cabbage/sharedState.js";
 import { handlePointerDown, setupFormHandlers } from "../cabbage/eventHandlers.js";
 import { Cabbage } from "../cabbage/cabbage.js";
 import { handleRadioGroup } from "./radioGroup.js";
@@ -91,16 +91,27 @@ export class WidgetManager {
         try {
             const WidgetClass = await widgetConstructors[type];
             const widget = new WidgetClass();
-            // If the widget has a createCanvas hook (canvas-backed widgets), call it
-            if (typeof widget.createCanvas === 'function') {
-                try { widget.createCanvas(); } catch (e) { console.error('Cabbage: widget.createCanvas() threw', e); }
-            }
             return widget;
         } catch (error) {
             console.error("Unknown widget type: " + type, error);
             console.trace();
             return null;
         }
+    }
+
+    /**
+     * Does this widget render/update its own DOM in place?
+     *
+     * `render()` is the canonical marker. It applies to any widget that owns
+     * its DOM: canvas renderers, Preact/React components, Web Components, etc.
+     * Such widgets must not have their innerHTML replaced by the framework on
+     * every update.
+     *
+     * @param {object} widget - The widget instance.
+     * @returns {boolean}
+     */
+    static hasInPlaceRenderer(widget) {
+        return !!widget && typeof widget.render === 'function';
     }
 
     /**
@@ -125,8 +136,15 @@ export class WidgetManager {
             return;
         }
 
-        // attach the instance to the div so future updates can find it
+        // Attach the instance to the div so future updates can find it, and
+        // expose the wrapper to the widget before any lifecycle hook runs.
+        // Widgets need this.widgetDiv in mount()/render(), which run during
+        // insertion (and in edit mode, where listeners are never attached).
         widgetDiv.cabbageInstance = widget;
+        widget.widgetDiv = widgetDiv;
+        if (vscode && !widget.vscode) {
+            widget.vscode = vscode;
+        }
 
 
         // Assign class based on widget type and mode (draggable/non-draggable)
@@ -256,16 +274,40 @@ export class WidgetManager {
 
         // Append widget to the form
         if (widget.props.type !== "form") {
-            const html = widget.getInnerHTML();
-            if (!html) {
-                console.error("Cabbage: insertWidget - widget.getInnerHTML() returned empty for type:", type, "id:", props.id, "props:", props);
+            const inPlace = WidgetManager.hasInPlaceRenderer(widget);
+            const html = typeof widget.getInnerHTML === 'function'
+                ? widget.getInnerHTML()
+                : '';
+
+            if (html) {
+                widgetDiv.innerHTML = html;
+            } else if (!inPlace) {
+                console.error(
+                    "Cabbage: insertWidget - widget must implement getInnerHTML() or render() for type:",
+                    type,
+                    "id:",
+                    props.id,
+                    "props:",
+                    props,
+                );
                 return;
             }
-            widgetDiv.innerHTML = html;
+
             WidgetManager.appendToMainForm(widgetDiv);
-            // If the widget manages its own canvas, call its update method if present
-            if (typeof widget.updateCanvas === 'function') {
-                try { widget.updateCanvas(); } catch (e) { console.error('Cabbage: widget.updateCanvas() threw', e); }
+
+            // mount() is the optional one-time setup hook (creating a canvas,
+            // render root, etc.). It runs after the wrapper is in the document
+            // and after props are merged, so it can use this.widgetDiv and the
+            // final bounds.
+            if (typeof widget.mount === 'function') {
+                try { widget.mount(); } catch (e) { console.error('Cabbage: widget.mount() threw', e); }
+            }
+
+            // In-place renderers own their inner DOM (canvas, Preact, Web
+            // Components, ...), so let them draw now that the wrapper is in the
+            // document. getInnerHTML() may legitimately be omitted entirely.
+            if (inPlace) {
+                try { widget.render(); } catch (e) { console.error('Cabbage: widget.render() threw', e); }
             }
         } else if (widget.props.type === "form") {
             WidgetManager.setupFormWidget(widget); // Special handling for "form" widgets
@@ -365,25 +407,54 @@ export class WidgetManager {
      * @param {HTMLElement} widgetDiv - The widget's corresponding DOM element.
      */
     static setPerformanceMode(widget, widgetDiv) {
+        // The framework owns these lifecycle values. Widgets can rely on
+        // this.widgetDiv and this.vscode without assigning them themselves,
+        // and an override cannot forget to do so.
+        widget.widgetDiv = widgetDiv;
+
+        // Pointer-event gating is a performance-mode concern. Apply it before
+        // and after listener setup so widget-specific overrides cannot leave
+        // an inactive/hidden wrapper swallowing clicks. Forms are excluded
+        // because their wrapper semantics differ.
+        const gatePointerEvents = () => {
+            if (widget.props.type !== "form") {
+                CabbageUtils.applyWidgetPointerEvents(widget, widgetDiv);
+            }
+        };
+
         if (typeof acquireVsCodeApi === 'function') {
-            if (!vscode) {
-                vscode = acquireVsCodeApi();
+            let vs = vscode;
+            if (!vs) {
+                vs = acquireVsCodeApi();
+                setVSCode(vs);
             }
+            if (vs) {
+                widget.vscode = vs;
+            }
+
+            gatePointerEvents();
+
             if (typeof widget.addVsCodeEventListeners === 'function') {
-                widget.addVsCodeEventListeners(widgetDiv, vscode);
+                widget.addVsCodeEventListeners(widgetDiv, vs);
+            } else if (typeof widget.addEventListeners === 'function') {
+                // addVsCodeEventListeners() is optional; addEventListeners()
+                // works in both environments.
+                widget.addEventListeners(widgetDiv);
             }
-        } else if (widget.props.type !== "form") {
+
+            gatePointerEvents();
+        } else {
             // Exported plugins never call acquireVsCodeApi(), so they only take
-            // this branch. Mirror the wrapper gating that the widgets apply in
-            // addVsCodeEventListeners(); otherwise an inactive/hidden widget
-            // (e.g. a label sitting over a slider) still hit-tests and swallows
-            // clicks intended for the widget underneath.
-            widget.widgetDiv = widgetDiv;
-            CabbageUtils.applyWidgetPointerEvents(widget, widgetDiv);
+            // this branch. Otherwise an inactive/hidden widget (e.g. a label
+            // sitting over a slider) still hit-tests and swallows clicks
+            // intended for the widget underneath.
+            gatePointerEvents();
 
             if (typeof widget.addEventListeners === 'function') {
                 widget.addEventListeners(widgetDiv);
             }
+
+            gatePointerEvents();
         }
     }
 
@@ -837,15 +908,15 @@ export class WidgetManager {
                 // Log final position after style application
                 const finalStyle = window.getComputedStyle(childDiv);
 
-                // For canvas-based child widgets (e.g. genTable, eqController), the
-                // initial updateCanvas() call in insertWidget may fire before the DOM
-                // is fully ready, leaving the canvas unattached. Re-invoke it here
-                // after all styling is applied, deferred to the next frame so the
+                // For in-place child widgets (e.g. genTable), the initial
+                // render() call in insertWidget may fire before the DOM is fully
+                // ready, leaving the canvas unattached. Re-invoke it here after
+                // all styling is applied, deferred to the next frame so the
                 // layout is settled.
-                if (childDiv.cabbageInstance && typeof childDiv.cabbageInstance.updateCanvas === 'function') {
+                if (childDiv.cabbageInstance && typeof childDiv.cabbageInstance.render === 'function') {
                     requestAnimationFrame(() => {
-                        try { childDiv.cabbageInstance.updateCanvas(); } catch (e) {
-                            console.error('Cabbage: deferred updateCanvas for child widget failed', e);
+                        try { childDiv.cabbageInstance.render(); } catch (e) {
+                            console.error('Cabbage: deferred render for child widget failed', e);
                         }
                     });
                 }
@@ -942,7 +1013,7 @@ export class WidgetManager {
         const channelStr = obj.id;
         //console.log(`WidgetManager.updateWidget: Extracted channelStr: ${channelStr}`);
         // Check if 'widgetJson' exists, otherwise use 'value'
-        const data = obj.widgetJson ? JSON.parse(obj.widgetJson) : obj.value;
+        let data = obj.widgetJson ? JSON.parse(obj.widgetJson) : obj.value;
         // console.log(`WidgetManager.updateWidget: Parsed data type=${typeof data}, isObject=${typeof data === 'object'}`);
 
         // Determine the channel to use for finding the widget
@@ -1045,15 +1116,19 @@ export class WidgetManager {
                             }
                         }
 
-                        // Call getInnerHTML to refresh the widget's display
+                        // Refresh the widget's display. In-place renderers
+                        // (canvas, Preact/React, Web Components, ...) own their
+                        // DOM; replacing innerHTML would destroy their listeners
+                        // and component tree.
                         const widgetDiv = CabbageUtils.getWidgetDiv(channelId);
-                        // If the widget manages its own canvas, do not overwrite innerHTML.
-                        // Canvas widgets (like genTable, eqController) handle their own rendering.
-                        if (widgetDiv && typeof widget.createCanvas !== 'function') {
+                        if (widgetDiv && WidgetManager.hasInPlaceRenderer(widget)) {
+                            try {
+                                widget.render();
+                            } catch (e) {
+                                console.error('Cabbage: widget.render() threw', e);
+                            }
+                        } else if (widgetDiv) {
                             widgetDiv.innerHTML = widget.getInnerHTML();
-                        } else if (widgetDiv && typeof widget.updateCanvas === 'function') {
-                            // Canvas widget - call its update method to redraw with new value
-                            widget.updateCanvas();
                         }
                     } else {
                         console.log(`Skipping value update because obj.value is null/undefined: ${obj.value}`);
@@ -1102,51 +1177,12 @@ export class WidgetManager {
                     // Update styles (position, size, zIndex) immediately
                     WidgetManager.updateWidgetStyles(widgetDiv, widget.props);
 
-                    // Special-case for widgets that manage their own canvas (e.g. genTable, eqController).
-                    // Do not clobber the inner DOM. Ensure the inner placeholder exists and
-                    // then call the widget's update method which will reuse/append the canvas.
-                    if (typeof widget.createCanvas === 'function') {
-                        const innerId = CabbageUtils.getWidgetDivId(widget.props);
-                        let inner = document.getElementById(innerId);
-                        // If the inner placeholder is missing or not a child of the wrapper,
-                        // create it by applying the canonical inner HTML once.
-                        if (!inner || !widgetDiv.contains(inner)) {
-                            widgetDiv.innerHTML = widget.getInnerHTML();
-                            inner = document.getElementById(innerId);
-                        }
-
-                        // Ensure the wrapper is positioned so inner absolute coords resolve to it
-                        try { widgetDiv.style.position = widgetDiv.style.position || 'relative'; } catch (e) { }
-
-                        // Ensure the inner placeholder is positioned so the widget's
-                        // canvas (which is appended inside it) aligns to the wrapper.
-                        if (inner) {
-                            try {
-                                // Make inner a positioned container relative to wrapper
-                                inner.style.position = inner.style.position || 'relative';
-                                inner.style.left = '0px';
-                                inner.style.top = '0px';
-                                inner.style.width = Number(widget.props.bounds.width) + 'px';
-                                inner.style.height = Number(widget.props.bounds.height) + 'px';
-                            } catch (e) {
-                                // defensive: ignore failures in exotic environments
-                            }
-                        }
-
-                        // Ensure the widget's canvas (if already created) is absolutely positioned
-                        try {
-                            if (widget.canvas && widget.canvas.style) {
-                                widget.canvas.style.position = 'absolute';
-                                widget.canvas.style.left = '0px';
-                                widget.canvas.style.top = '0px';
-                                widget.canvas.style.width = inner ? inner.style.width : (Number(widget.props.bounds.width) + 'px');
-                                widget.canvas.style.height = inner ? inner.style.height : (Number(widget.props.bounds.height) + 'px');
-                            }
-                        } catch (e) {
-                            // ignore
-                        }
-
-                        // Update wrapper styles then let the widget update its canvas
+                    // In-place renderers own their inner DOM. This covers canvas
+                    // widgets (e.g. genTable) and DOM renderers such as Preact,
+                    // React or Web Components. Never rebuild their innerHTML.
+                    if (WidgetManager.hasInPlaceRenderer(widget)) {
+                        // Update wrapper styles (respect parent-relative positioning),
+                        // then let the widget redraw itself in place.
                         let propsForStyling = widget.props;
                         if (widget.props.parentChannel) {
                             const parentWidget = widgets.find(w => CabbageUtils.getWidgetDivId(w.props) === widget.props.parentChannel);
@@ -1166,11 +1202,9 @@ export class WidgetManager {
                         WidgetManager.updateWidgetStyles(widgetDiv, propsForStyling);
 
                         try {
-                            if (typeof widget.updateCanvas === 'function') {
-                                widget.updateCanvas();
-                            }
+                            widget.render();
                         } catch (e) {
-                            console.error('Cabbage: widget.updateCanvas() threw', e);
+                            console.error('Cabbage: widget.render() threw', e);
                         }
                     } else if (widget.props.type === 'csoundOutput') {
                         // For csoundOutput, update the textarea's styles in-place without
