@@ -206,6 +206,17 @@ describe('widget in-place rendering lifecycle', () => {
         assert.strictEqual(div.style.height, '70px');
     });
 
+    it('unmounts every widget once during a rebuild', async () => {
+        await WidgetManager.insertWidget('inPlaceWidget', widgetProps('inPlaceWidget'), '');
+        const div = document.getElementById('dom1') as HTMLElement;
+        const widget = (div as any).cabbageInstance;
+
+        WidgetManager.unmountAllWidgets();
+        WidgetManager.unmountAllWidgets();
+
+        assert.strictEqual(widget.unmountCalls, 1);
+    });
+
     it('updates a mount() widget that omits getInnerHTML()', async () => {
         await WidgetManager.insertWidget('inPlaceCanvasWidget', widgetProps('inPlaceCanvasWidget'), '');
 

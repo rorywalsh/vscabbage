@@ -194,12 +194,29 @@ Webview widget → backend message contract (real widget classes loaded via the 
 - An inactive button emits no `controlData`.
 - A label's background rect sets `pointer-events="none"` when inactive and `"all"` when active.
 
-### `widgetInPlaceRendering.test.ts` — 4 tests
+### `widgetInPlaceRendering.test.ts` — 5 tests
 Widget lifecycle for in-place renderers (canvas, Preact/React, Web Components).
 - A widget with `render()` but no `getInnerHTML()` inserts successfully.
 - `this.widgetDiv` is assigned before the first `render()`.
 - Value-only and full `widgetJson` updates call `render()` instead of replacing `innerHTML`.
 - `mount(widgetDiv, mode)` receives the wrapper, merged bounds and fixed mode; `unmount()` runs at most once.
+- `unmountAllWidgets()` unmounts each widget exactly once during a rebuild.
+
+### `genTableLifecycle.test.ts` — 2 tests
+The built-in canvas widget after moving canvas setup into mount/render.
+- `genTable` has no `getInnerHTML()` and mounts/renders its canvas directly into the wrapper.
+- Edit-mode mounting does not register performance listeners.
+
+### `widgetMountSmoke.test.ts` — 2 tests
+Constructs and mounts every built-in widget and every kit widget in both edit and performance mode.
+- All built-in widgets mount/unmount without throwing.
+- All kit widgets load, mount/unmount without throwing.
+
+### `widgetUnmountCleanup.test.ts` — 3 tests
+One-shot cleanup for widgets with resources outside their own subtree.
+- `comboBox` removes its document pointerdown listener.
+- `keyboard` removes its document MIDI listener.
+- `xyPad` cancels its active animation frame.
 
 ### `numberSliderLabel.test.ts` — 6 tests
 `numberSlider` static label rendering (real widget class loaded via the esbuild harness).
@@ -214,7 +231,7 @@ Webview `PropertyPanel` serialization/minimization.
 - `minimizePropsForWidget`: strips defaults but keeps changed values and identity, preserves channel ids, omits default form channels, honours `serializedChildren`, emits `null` deletion signals, falls back to full props with no identifier, never mutates live props.
 
 ### `helpers/loadWebviewModule.ts` — not a test (harness)
-Bundles a webview ES module with **esbuild** to CommonJS, auto-stubs its dependency graph, and evaluates it; also installs **jsdom** globals. Use it for new webview tests:
+Bundles a webview ES module with **esbuild** to CommonJS, auto-stubs its dependency graph, and evaluates it; also installs **jsdom** globals. `aliases` maps stable `cabbage` specifiers to real source files when loading kit widgets. Use it for new webview tests:
 
 ```ts
 import { installDom, loadWebviewModule } from './helpers/loadWebviewModule';
