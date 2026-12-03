@@ -177,11 +177,12 @@ Recursive custom-widget discovery.
 Visual-hierarchy widget ordering.
 - Non-array passthrough; forms first then groupboxes with children in layout order; nested groupboxes resolve to the smallest container; row tolerance; missing bounds handled defensively.
 
-### `webviewUtils.test.ts` — 31 tests
+### `webviewUtils.test.ts` — 32 tests
 Webview `CabbageUtils` / `CabbageColours` (loaded from the plain-ESM source via the esbuild harness).
 - Ranges/channels: default range, `getChannels`, missing/partial range filling, legacy channel synthesis, click vs drag increments, `getChannelId` throw, range/parameter lookups, event lookup, DOM id.
 - Math/identity: `clamp`, `map`, `getDecimalPlaces`, `getPath`, unique channel/id generation, plugin-parameter count, file-name extraction.
 - `sanitizeForEditor`: removes runtime/internal keys and `range.value`, accepts `{props}`, does not mutate.
+- Mode helpers: `getCabbageMode`, `isEditMode`, `isPerformanceMode`.
 - `applyWidgetPointerEvents` (jsdom): visible+active → `auto`; inactive/hidden → `none`; falls back to `widget.widgetDiv` and tolerates a missing wrapper.
 - `findValidId` (jsdom): closest ancestor div id, direct div id, missing target → `null`.
 - `CabbageColours`: RGB(A)/hex conversion, inversion, alpha, named colours, lighten/darken.
@@ -191,6 +192,13 @@ Webview widget → backend message contract (real widget classes loaded via the 
 - `button`/`checkBox`/`optionButton` pointer events emit `controlData` with the right `channel`, `value`, and `gesture`.
 - An inactive button emits no `controlData`.
 - A label's background rect sets `pointer-events="none"` when inactive and `"all"` when active.
+
+### `widgetInPlaceRendering.test.ts` — 4 tests
+Widget lifecycle for in-place renderers (canvas, Preact/React, Web Components).
+- A widget with `render()` but no `getInnerHTML()` inserts successfully.
+- `this.widgetDiv` is assigned before the first `render()`.
+- Value-only and full `widgetJson` updates call `render()` instead of replacing `innerHTML`.
+- A widget with `mount()` may also omit `getInnerHTML()`.
 
 ### `numberSliderLabel.test.ts` — 6 tests
 `numberSlider` static label rendering (real widget class loaded via the esbuild harness).

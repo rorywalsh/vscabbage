@@ -80,9 +80,9 @@ export class GenTable {
                 // Redraw when samples array changes
                 if (change.key === 'samples' || change.key === 'totalSamples') {
                     if (this.canvas && this.waveformCanvas) {
-                        this.updateCanvas();
+                        this.render();
                     } else {
-                        console.warn(`Cabbage: GenTable cannot updateCanvas - canvas=${!!this.canvas}, waveformCanvas=${!!this.waveformCanvas}`);
+                        console.warn(`Cabbage: GenTable cannot render - canvas=${!!this.canvas}, waveformCanvas=${!!this.waveformCanvas}`);
                     }
                 }
             }
@@ -91,7 +91,7 @@ export class GenTable {
 
 
 
-    createCanvas() {
+    mount() {
         // Create main canvas element
         this.canvas = document.createElement('canvas');
         this.canvas.width = Number(this.props.bounds.width);
@@ -181,7 +181,7 @@ export class GenTable {
 
 
             // Redraw to remove the selection overlay
-            this.updateCanvas();
+            this.render();
             return;
         }
 
@@ -212,7 +212,7 @@ export class GenTable {
 
 
         // Redraw to show final selection
-        this.updateCanvas();
+        this.render();
     }
 
     /**
@@ -332,22 +332,17 @@ export class GenTable {
         }
     }
 
-    getInnerHTML() {
-        const channelId = CabbageUtils.getWidgetDivId(this.props);
-        return `<div id="${channelId}" style="width:${this.props.bounds.width}px; height:${this.props.bounds.height}px;"></div>`;
-    }
-
     /**
      * Called by PropertyPanel when properties change
      * This is the method the property panel expects for gentable widgets
      */
     updateTable() {
         if (this.canvas && this.waveformCanvas) {
-            this.updateCanvas();
+            this.render();
         }
     }
 
-    updateCanvas() {
+    render() {
         // Resize both canvases
         this.canvas.width = Number(this.props.bounds.width);
         this.canvas.height = Number(this.props.bounds.height);
@@ -432,20 +427,27 @@ export class GenTable {
             this.ctx.restore();
         }
 
-        // Update DOM with the canvas
-        const widgetElement = CabbageUtils.getWidgetDiv(this.props);
+        // Attach the canvas directly to the wrapper. The framework has already
+        // positioned and sized the wrapper, so the canvas can fill it exactly.
+        // Event listeners are attached separately by addEventListeners() in
+        // performance mode; render() must not attach them (it also runs in
+        // edit mode and on every value update).
+        const widgetElement = this.widgetDiv || CabbageUtils.getWidgetDiv(this.props);
         if (widgetElement) {
             widgetElement.style.left = '0px';
             widgetElement.style.top = '0px';
             widgetElement.style.padding = '0';
             widgetElement.style.margin = '0';
+            widgetElement.style.position = widgetElement.style.position || 'relative';
             widgetElement.innerHTML = ''; // Clear existing content
+
+            this.canvas.style.position = 'absolute';
+            this.canvas.style.left = '0px';
+            this.canvas.style.top = '0px';
+            this.canvas.style.width = Number(this.props.bounds.width) + 'px';
+            this.canvas.style.height = Number(this.props.bounds.height) + 'px';
             this.canvas.style.display = this.props.visible ? 'block' : 'none';
             widgetElement.appendChild(this.canvas); // Append canvas
-
-            // Add event listeners
-            this.addEventListeners(widgetElement);
-        } else {
         }
     }
 
@@ -510,7 +512,7 @@ export class GenTable {
             ctx.clip();
         }
 
-        // Background border drawing moved to `updateCanvas()` so it is painted
+        // Background border drawing moved to `render()` so it is painted
         // on the main canvas after the waveform and selection overlays. This
         // ensures the border appears above the waveform rather than being
         // obscured by it.

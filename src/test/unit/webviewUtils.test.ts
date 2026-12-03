@@ -246,6 +246,14 @@ describe('CabbageUtils sanitizeForEditor', () => {
     });
 });
 
+describe('CabbageUtils mode helpers', () => {
+    it('exposes the current mode without importing sharedState', () => {
+        assert.strictEqual(CabbageUtils.getCabbageMode(), 'nonDraggable');
+        assert.strictEqual(CabbageUtils.isEditMode(), false);
+        assert.strictEqual(CabbageUtils.isPerformanceMode(), true);
+    });
+});
+
 describe('CabbageUtils.applyWidgetPointerEvents (jsdom)', () => {
     it('enables wrapper hit-testing only when visible and active', () => {
         const div = document.createElement('div');

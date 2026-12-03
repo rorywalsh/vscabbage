@@ -1771,8 +1771,8 @@ export class PropertyPanel {
 
                 if (widget.props['type'] === 'form') {
                     widget.updateSVG();
-                } else if (typeof widget.updateCanvas === 'function') {
-                    widget.updateCanvas(); // Update canvas for canvas-based widgets
+                } else if (typeof widget.render === 'function') {
+                    widget.render(); // Redraw in-place widgets (canvas, DOM renderers, ...)
                 } else if (typeof widget.updateTable === 'function') {
                     widget.updateTable(); // Backward compatibility
                 } else if (widgetDiv) {

@@ -217,13 +217,40 @@ export class CabbageUtils {
   }
 
   /**
+   * Returns the current Cabbage mode: `'draggable'` while editing,
+   * `'nonDraggable'` in performance mode. `'play'` is also used by the
+   * extension outside the webview.
+   *
+   * @returns {string}
+   */
+  static getCabbageMode() {
+    return getCabbageMode();
+  }
+
+  /**
+   * True while the editor is in drag/edit mode.
+   * @returns {boolean}
+   */
+  static isEditMode() {
+    return getCabbageMode() === 'draggable';
+  }
+
+  /**
+   * True outside edit mode (performance / play).
+   * @returns {boolean}
+   */
+  static isPerformanceMode() {
+    return getCabbageMode() !== 'draggable';
+  }
+
+  /**
    * Applies wrapper-level pointer-event gating for a widget.
    *
    * A widget's wrapper div spans its whole bounds, so it must not hit-test
    * while the widget is hidden or inactive - otherwise it swallows clicks
-   * meant for whatever sits underneath. The VS Code editor sets this inside
-   * each widget's addVsCodeEventListeners(); exported plugins only call
-   * addEventListeners(), so the framework applies it here instead.
+   * meant for whatever sits underneath. The WidgetManager applies this for all
+   * widgets in performance mode, so widgets no longer need to duplicate it in
+   * addVsCodeEventListeners().
    *
    * @param {Object} widget - The widget instance (uses widget.props/widgetDiv).
    * @param {HTMLElement} [widgetDiv] - Wrapper to update; defaults to widget.widgetDiv.
@@ -325,7 +352,9 @@ export class CabbageUtils {
 
         // Toggle pointer-events when visible/active change. Use combined state
         // so pointer-events is only enabled when both visible and active are true.
-        if (key === 'visible' || key === 'active') {
+        // Gating is a performance-mode concern: in edit mode an inactive or
+        // hidden widget must remain selectable/draggable.
+        if ((key === 'visible' || key === 'active') && !CabbageUtils.isEditMode()) {
           CabbageUtils.applyWidgetPointerEvents(widget);
         }
 

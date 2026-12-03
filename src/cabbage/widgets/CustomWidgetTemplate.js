@@ -23,13 +23,19 @@ import { CabbageUtils } from "cabbage/utils.js";
  * 1. Use the command "Cabbage: Create New Custom Widget" to scaffold this template
  * 2. Change the class name from CustomWidgetTemplate to your widget name
  * 3. Update the props object with your widget's default properties
- * 4. Implement the getInnerHTML() method to return your widget's HTML/SVG
+ * 4. Implement getInnerHTML() to return your widget's HTML/SVG, or implement
+ *    render() if the widget renders its own DOM in place
  * 5. Add any custom event listeners in addEventListeners() if needed
  * 6. If your widget receives value updates from Csound (via cabbageSetValue):
  *    - Access the value using: this.props.channels[0].range.value
- *    - For canvas widgets, implement updateCanvas() to redraw when value changes
+ *    - Implement render() to redraw/rerender when the value changes
  * 7. Update the JSDoc comments to reflect your widget's purpose
- * 8. Test in VS Code, then copy to cabbage/widgets folder for plugin distribution
+ * 8. Test in VS Code; plugin export copies the custom widgets the instrument uses
+ *
+ * The framework assigns this.vscode and this.widgetDiv, and manages the
+ * wrapper's pointer-events in performance mode. It calls getInnerHTML() (if
+ * present) once during insertion and render() whenever an in-place
+ * renderer needs to redraw.
  */
 export class CustomWidgetTemplate {
     /**
@@ -112,42 +118,43 @@ export class CustomWidgetTemplate {
 
 
     /**
-     * Uncomment the createCanvas() and updateCanvas() functions if your widget 
-     * requires a canvas for custom drawing. If you prefer to use SVG or simple HTML,
-     * you can leave these methods commented out.
+     * The mount() and render() hooks are optional.
+     *
+     * Implementing render() marks the widget as an "in-place renderer":
+     * the framework calls it instead of replacing innerHTML on updates. This is
+     * also the right hook for widgets that render with Preact, React, Web
+     * Components, or any other DOM-based renderer. When render() exists,
+     * getInnerHTML() may be omitted entirely.
+     *
+     * mount() is only for widgets that need one-time setup before the first
+     * render(), such as creating a <canvas> and its 2D context. The framework
+     * calls it once, after props are merged and after the wrapper is in the
+     * document, so this.widgetDiv and the final bounds are available.
      */
 
     /*
     * Create the main canvas and drawing context.
     * This simplified template only creates a single onscreen canvas.
-    * Keep the canvas element and 2D context on the instance for
-    * simple custom drawing in `updateCanvas()`.
-    *
-    * No heavy caching or waveform-specific code is included in the
-    * template to keep it lightweight and easy to adapt.
     *
     * @private
     */
-    // createCanvas() {
+    // mount() {
     //     this.canvas = document.createElement('canvas');
-    //     this.canvas.width = Number(this.props.bounds.width);
-    //     this.canvas.height = Number(this.props.bounds.height);
     //     this.ctx = this.canvas.getContext('2d');
     // }
 
     /**
-     * Resize the canvas to match `props.bounds` and redraw a simple
-     * background based on `props.style`. This keeps the template fast
-     * and easy to understand. Consumers can override or extend this
-     * method for more advanced rendering.
+     * Resize the drawing surface and redraw from props. The framework calls
+     * this during insertion and whenever the widget needs to update in place.
      *
-     * The method also ensures the canvas is attached to the widget
-     * DOM element (id from `CabbageUtils.getChannelId`) and that
-     * pointer events and visibility are preserved.
+     * this.widgetDiv is assigned by the framework before the first call, so
+     * there is no need to look the wrapper up with CabbageUtils.getWidgetDiv().
+     * Do not attach event listeners here: addEventListeners() is called once,
+     * in performance mode only, after this initial render.
      *
      * @public
      */
-    // updateCanvas() {
+    // render() {
     //     const width = Number(this.props.bounds.width);
     //     const height = Number(this.props.bounds.height);
 
@@ -162,50 +169,41 @@ export class CustomWidgetTemplate {
     //     ctx.fillStyle = this.props.style.backgroundColor || '#cccccc';
     //     ctx.fillRect(0, 0, width, height);
 
-    //     // Update DOM with the canvas (lightweight: clear and append)
-    //     const channelId = CabbageUtils.getChannelId(this.props, 0);
-    //     const widgetElement = document.getElementById(channelId);
-    //     if (widgetElement) {
-    //         widgetElement.style.left = '0px';
-    //         widgetElement.style.top = '0px';
-    //         widgetElement.style.padding = '0';
-    //         widgetElement.style.margin = '0';
-    //         widgetElement.innerHTML = ''; // Clear existing content
+    //     // Ensure the canvas is attached to the wrapper and follows visibility
+    //     if (this.widgetDiv) {
+    //         this.widgetDiv.innerHTML = '';
+    //         this.canvas.style.position = 'absolute';
+    //         this.canvas.style.left = '0px';
+    //         this.canvas.style.top = '0px';
+    //         this.canvas.style.width = width + 'px';
+    //         this.canvas.style.height = height + 'px';
     //         this.canvas.style.display = this.props.visible ? 'block' : 'none';
-    //         widgetElement.appendChild(this.canvas);
-
-    //         // Attach minimal event wiring
-    //         this.addEventListeners(widgetElement);
-    //     } else {
-    //         // Keep this log for debugging during template development
-    //         console.log(`Element: ${channelId} not found.`);
+    //         this.widgetDiv.appendChild(this.canvas);
     //     }
     // }
 
     /**
      * Adds VS Code-specific event listeners to the widget.
      *
-     * This method is called by the framework to set up the widget in the VS Code environment.
-     * It handles the active state and calls the general event listener setup.
+     * This method is optional. The framework assigns this.vscode and
+     * this.widgetDiv, and applies wrapper pointer-events, so this override only
+     * needs to add listeners that differ from addEventListeners(). If it is not
+     * defined, the framework calls addEventListeners() in both environments.
      *
      * @param {HTMLElement} widgetDiv - The DOM element for this widget
      * @param {Object} vs - VS Code API instance
      */
     addVsCodeEventListeners(widgetDiv, vs) {
-        this.vscode = vs;
-        this.widgetDiv = widgetDiv;
-
-        // Disable pointer events when the widget is hidden or inactive
-        this.widgetDiv.style.pointerEvents = (this.props.visible && this.props.active) ? 'auto' : 'none';
-
         this.addEventListeners(widgetDiv);
     }
 
     /**
      * Adds general event listeners to the widget.
      *
-     * Override this method to add custom event handling for your widget.
-     * The base implementation adds a pointerdown event for automation support.
+     * This is called in performance mode only. The framework sets
+     * this.vscode and this.widgetDiv before calling it. Override this method to
+     * add custom event handling for your widget. The base implementation adds
+     * a pointerdown event for automation support.
      *
      * @param {HTMLElement} widgetDiv - The DOM element for this widget
      */
@@ -220,6 +218,9 @@ export class CustomWidgetTemplate {
      *
      * This method returns a simple SVG shape based on the style properties.
      * Override this method to implement your widget's visual appearance.
+     *
+     * Optional when render() is implemented: widgets that render their
+     * own DOM can omit this method and let render() create the content.
      *
      * @returns {string} The HTML/SVG markup for the widget
      */
