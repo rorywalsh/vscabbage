@@ -100,7 +100,6 @@ export class PunchCheckbox {
                     color: toggleColors(),
                 },
             }),
-            "type": "checkBox",
         };
         this.vscode = null;
         this.parameterIndex = 0;
@@ -114,10 +113,9 @@ export class PunchCheckbox {
             'style.on', 'style.off', 'style.hover', 'style.active',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("punch-checkbox-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -136,6 +134,9 @@ export class PunchCheckbox {
                 <span class="punch-box" aria-hidden="true"></span>
                 ${label}
             </label>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

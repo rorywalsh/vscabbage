@@ -12,6 +12,9 @@ import { handleRadioGroup } from "./radioGroup.js";
 import { PropertyPanel } from "../propertyPanel.js";
 import { stripLockedStyleProps } from "./kitStyle.js";
 
+/** Shared change marker for high-frequency channel value updates. */
+const VALUE_CHANGE = Object.freeze(['value']);
+
 /**
  * WidgetManager class handles the creation, insertion, and management of widgets.
  */
@@ -59,23 +62,43 @@ export class WidgetManager {
 
     /**
      * Deep merge function to merge nested objects properly.
+     *
+     * When `changed` is supplied, the merge records the changed top-level prop
+     * names. Changes under `channels` also record the `'value'` marker so
+     * widgets can share the high-frequency value update path.
+     *
      * @param {object} target - The target object to merge into.
      * @param {object} source - The source object to merge from.
+     * @param {Set<string>} [changed] - Optional collector for changed top-level keys.
+     * @param {string} [topKey] - Internal: top-level key being merged.
      */
-    static deepMerge(target, source) {
+    static deepMerge(target, source, changed = null, topKey = null) {
         for (const key in source) {
             if (source.hasOwnProperty(key)) {
+                const currentTop = topKey || key;
                 if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key])) {
                     // If the property doesn't exist in target, create it
                     if (!target[key] || typeof target[key] !== 'object') {
                         target[key] = {};
+                        if (changed) {
+                            changed.add(currentTop);
+                            if (currentTop === 'channels') {
+                                changed.add('value');
+                            }
+                        }
                     }
                     // Recursively merge nested objects
-                    this.deepMerge(target[key], source[key]);
+                    this.deepMerge(target[key], source[key], changed, currentTop);
                 } else {
                     // For primitive values, arrays, or null, do direct assignment, but skip undefined
-                    if (source[key] !== undefined) {
+                    if (source[key] !== undefined && !Object.is(target[key], source[key])) {
                         target[key] = source[key];
+                        if (changed) {
+                            changed.add(currentTop);
+                            if (currentTop === 'channels') {
+                                changed.add('value');
+                            }
+                        }
                     }
                 }
             }
@@ -91,27 +114,15 @@ export class WidgetManager {
         try {
             const WidgetClass = await widgetConstructors[type];
             const widget = new WidgetClass();
+            // Fill common props, force `type`, and install the reactive proxy.
+            // Widgets only declare their own props in the constructor.
+            widget.props = CabbageUtils.createWidgetProps(widget, type, widget.props);
             return widget;
         } catch (error) {
             console.error("Unknown widget type: " + type, error);
             console.trace();
             return null;
         }
-    }
-
-    /**
-     * Does this widget render/update its own DOM in place?
-     *
-     * `render()` is the canonical marker. It applies to any widget that owns
-     * its DOM: canvas renderers, Preact/React components, Web Components, etc.
-     * Such widgets must not have their innerHTML replaced by the framework on
-     * every update.
-     *
-     * @param {object} widget - The widget instance.
-     * @returns {boolean}
-     */
-    static hasInPlaceRenderer(widget) {
-        return !!widget && typeof widget.render === 'function';
     }
 
     /**
@@ -204,6 +215,8 @@ export class WidgetManager {
         // Strip locked style keys first so a preset kit's captured appearance isn't
         // overwritten by the backend's default style object.
         this.deepMerge(widget.props, stripLockedStyleProps(props, widget.hiddenProps));
+        // The framework owns the widget type, even if the CSD payload carries one.
+        widget.props.type = type;
 
         // NOW apply explicit position AFTER merge to ensure it overrides defaults
         if (explicitTop !== undefined && explicitLeft !== undefined) {
@@ -251,7 +264,8 @@ export class WidgetManager {
         // Store the minimal original props for grouping/ungrouping
         try {
             const WidgetClass = await widgetConstructors[type];
-            const defaultProps = new WidgetClass().props;
+            const defaultWidget = new WidgetClass();
+            const defaultProps = CabbageUtils.createWidgetProps(defaultWidget, type, defaultWidget.props);
             // Store the raw defaults on the instance so other components (e.g. PropertyPanel)
             // can compare and strip default-valued properties when minimizing props.
             widget.rawDefaults = defaultProps;
@@ -313,20 +327,12 @@ export class WidgetManager {
         // Mode changes destroy and recreate widgets, so mount() never has to
         // undo a previous mount.
         const widgetMode = cabbageMode === 'draggable' ? 'edit' : 'performance';
-        let inPlace = false;
 
         // Append widget to the form
         if (widget.props.type !== "form") {
-            inPlace = WidgetManager.hasInPlaceRenderer(widget);
-            const html = typeof widget.getInnerHTML === 'function'
-                ? widget.getInnerHTML()
-                : '';
-
-            if (html) {
-                widgetDiv.innerHTML = html;
-            } else if (!inPlace) {
+            if (typeof widget.render !== 'function') {
                 console.error(
-                    "Cabbage: insertWidget - widget must implement getInnerHTML() or render() for type:",
+                    "Cabbage: insertWidget - widget must implement render() for type:",
                     type,
                     "id:",
                     props.id,
@@ -349,10 +355,9 @@ export class WidgetManager {
             try { widget.mount(widgetDiv, widgetMode); } catch (e) { console.error('Cabbage: widget.mount() threw', e); }
         }
 
-        // In-place renderers own their inner DOM (canvas, Preact, Web
-        // Components, ...), so let them draw now that the wrapper is in the
-        // document. getInnerHTML() may legitimately be omitted entirely.
-        if (inPlace) {
+        // Rendering is always owned by the widget. The framework only owns the
+        // wrapper; it never inserts widget content itself.
+        if (widget.props.type !== "form" && typeof widget.render === 'function') {
             try { widget.render(); } catch (e) { console.error('Cabbage: widget.render() threw', e); }
         }
 
@@ -1061,9 +1066,12 @@ export class WidgetManager {
                             }
 
                             // Redraw the widget
-                            const widgetDiv = CabbageUtils.getWidgetDiv(channelId);
-                            if (widgetDiv) {
-                                widgetDiv.innerHTML = widget.getInnerHTML();
+                            if (typeof widget.render === 'function') {
+                                try {
+                                    widget.render(VALUE_CHANGE);
+                                } catch (e) {
+                                    console.error('Cabbage: widget.render() threw', e);
+                                }
                             }
                         }
                     }
@@ -1095,19 +1103,13 @@ export class WidgetManager {
                             }
                         }
 
-                        // Refresh the widget's display. In-place renderers
-                        // (canvas, Preact/React, Web Components, ...) own their
-                        // DOM; replacing innerHTML would destroy their listeners
-                        // and component tree.
-                        const widgetDiv = CabbageUtils.getWidgetDiv(channelId);
-                        if (widgetDiv && WidgetManager.hasInPlaceRenderer(widget)) {
+                        // The widget owns its inner DOM.
+                        if (typeof widget.render === 'function') {
                             try {
-                                widget.render();
+                                widget.render(VALUE_CHANGE);
                             } catch (e) {
                                 console.error('Cabbage: widget.render() threw', e);
                             }
-                        } else if (widgetDiv) {
-                            widgetDiv.innerHTML = widget.getInnerHTML();
                         }
                     } else {
                         console.log(`Skipping value update because obj.value is null/undefined: ${obj.value}`);
@@ -1127,10 +1129,13 @@ export class WidgetManager {
             // but the JS widget accumulates runtime messages in label.text — we must not wipe them.
             const preservedCsoundText = (widget.props.type === 'csoundOutput' && widget.props.label?.text)
                 ? widget.props.label.text : null;
-            WidgetManager.deepMerge(widget.props, stripLockedStyleProps(data, widget.hiddenProps));
+            const changed = new Set();
+            WidgetManager.deepMerge(widget.props, stripLockedStyleProps(data, widget.hiddenProps), changed);
             if (preservedCsoundText !== null && widget.props.label) {
                 widget.props.label.text = preservedCsoundText;
+                changed.add('label');
             }
+            const changedProps = changed.size > 0 ? Array.from(changed) : null;
 
             widgetFound = true;
             if (widget.props.type === "form") {
@@ -1156,38 +1161,10 @@ export class WidgetManager {
                     // Update styles (position, size, zIndex) immediately
                     WidgetManager.updateWidgetStyles(widgetDiv, widget.props);
 
-                    // In-place renderers own their inner DOM. This covers canvas
-                    // widgets (e.g. genTable) and DOM renderers such as Preact,
-                    // React or Web Components. Never rebuild their innerHTML.
-                    if (WidgetManager.hasInPlaceRenderer(widget)) {
-                        // Update wrapper styles (respect parent-relative positioning),
-                        // then let the widget redraw itself in place.
-                        let propsForStyling = widget.props;
-                        if (widget.props.parentChannel) {
-                            const parentWidget = widgets.find(w => CabbageUtils.getWidgetDivId(w.props) === widget.props.parentChannel);
-                            if (parentWidget) {
-                                const absoluteLeft = parentWidget.props.bounds.left + widget.props.bounds.left;
-                                const absoluteTop = parentWidget.props.bounds.top + widget.props.bounds.top;
-                                propsForStyling = {
-                                    ...widget.props,
-                                    bounds: {
-                                        ...widget.props.bounds,
-                                        left: absoluteLeft,
-                                        top: absoluteTop
-                                    }
-                                };
-                            }
-                        }
-                        WidgetManager.updateWidgetStyles(widgetDiv, propsForStyling);
-
-                        try {
-                            widget.render();
-                        } catch (e) {
-                            console.error('Cabbage: widget.render() threw', e);
-                        }
-                    } else if (widget.props.type === 'csoundOutput') {
-                        // For csoundOutput, update the textarea's styles in-place without
-                        // recreating the element — otherwise the scroll position is lost.
+                    if (widget.props.type === 'csoundOutput') {
+                        // csoundOutput is the one widget whose textarea must keep its
+                        // scroll position and accumulated console text. Update styles
+                        // in place instead of re-rendering it.
                         const textarea = widgetDiv.querySelector('textarea');
                         if (textarea) {
                             const { style } = widget.props;
@@ -1202,12 +1179,8 @@ export class WidgetManager {
                             textarea.style.display = widget.props.visible ? 'block' : 'none';
                         }
                     } else {
-                        // Default behavior for widgets that render their HTML via getInnerHTML
-                        // console.log(`WidgetManager.updateWidget: About to update innerHTML for ${widget.props.type} id=${widget.props.id}`);
-                        widgetDiv.innerHTML = widget.getInnerHTML();
-                        // console.log(`WidgetManager.updateWidget: innerHTML updated for ${widget.props.type}`);
-
-                        // Update wrapper styles (respect parent-relative positioning)
+                        // The widget owns its inner DOM. Update wrapper styles
+                        // (respecting parent-relative positioning), then render.
                         let propsForStyling = widget.props;
                         if (widget.props.parentChannel) {
                             const parentWidget = widgets.find(w => CabbageUtils.getWidgetDivId(w.props) === widget.props.parentChannel);
@@ -1225,6 +1198,14 @@ export class WidgetManager {
                             }
                         }
                         WidgetManager.updateWidgetStyles(widgetDiv, propsForStyling);
+
+                        if (changedProps && typeof widget.render === 'function') {
+                            try {
+                                widget.render(changedProps);
+                            } catch (e) {
+                                console.error('Cabbage: widget.render() threw', e);
+                            }
+                        }
 
                         // If this widget has children, update their positions
                         if (widget.props.children && Array.isArray(widget.props.children)) {
@@ -1290,16 +1271,18 @@ export class WidgetManager {
                 const childDiv = document.getElementById(objChannelId);
                 if (childDiv) {
                     // Prefer canonical attached instance
-                    const instance = childDiv.cabbageInstance || Object.values(childDiv).find(v => v && typeof v.getInnerHTML === 'function');
+                    const instance = childDiv.cabbageInstance || Object.values(childDiv).find(v => v && typeof v.render === 'function');
                     if (instance) {
                         WidgetManager.deepMerge(instance.props, childProps);
-                        childDiv.innerHTML = instance.getInnerHTML();
+                        instance.widgetDiv = childDiv;
+                        instance.render();
                         console.warn("Cabbage: Updated child widget instance", obj.id, instance.props.value);
                     } else {
-                        // Fallback: create a temporary widget instance to render HTML
+                        // Fallback: create a temporary widget instance to render
                         const tempWidget = await WidgetManager.createWidget(childProps.type);
                         WidgetManager.deepMerge(tempWidget.props, childProps);
-                        childDiv.innerHTML = tempWidget.getInnerHTML();
+                        tempWidget.widgetDiv = childDiv;
+                        tempWidget.render();
                         console.warn("Cabbage: Updated temporary child widget", obj.id);
                     }
                 } else {

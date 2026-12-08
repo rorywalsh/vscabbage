@@ -23,18 +23,10 @@ export class VerticalSlider {
         }
       ],
       "value": null,
-      "zIndex": 0,
-      "type": "verticalSlider",
       "velocity": 0,
-      "visible": true,
-      "active": true,
       "popup": false,
       "automatable": true,
 
-      "persistence": {
-        "preset": true,
-        "session": true
-      },
 
       "label": {
         "text": ""
@@ -88,7 +80,6 @@ export class VerticalSlider {
     this.decimalPlaces = 0;
     this.parameterIndex = 0;
     // Wrap props with reactive proxy
-    this.props = CabbageUtils.createReactiveProps(this, this.props);
   }
 
   pointerUp(evt) {
@@ -167,7 +158,7 @@ export class VerticalSlider {
       if (!this.boundPointerUp) this.boundPointerUp = upHandler;
       window.addEventListener("pointermove", this.boundPointerMove);
       window.addEventListener("pointerup", this.boundPointerUp);
-      CabbageUtils.updateInnerHTML(this.props, this);
+      this.render();
 
       // Send denormalized value directly to backend
       const valueToSend = this.props.channels[0].range.value;
@@ -280,7 +271,7 @@ export class VerticalSlider {
 
     // Reset channel value and refresh the display
     this.props.channels[0].range.value = defaultValue;
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
 
     // Notify backend of the discrete change
     Cabbage.sendControlData({
@@ -305,7 +296,7 @@ export class VerticalSlider {
         this.props.channels[0].range.value = inputValue;
         const widgetDiv = CabbageUtils.getWidgetDiv(this.props);
         if (widgetDiv) {
-          widgetDiv.innerHTML = this.getInnerHTML();
+          widgetDiv.innerHTML = this.toHTML();
           const input = widgetDiv.querySelector('input');
           if (input) input.focus();
         }
@@ -364,7 +355,7 @@ export class VerticalSlider {
 
     // Update the slider appearance
     const widgetDiv = CabbageUtils.getWidgetDiv(this.props);
-    widgetDiv.innerHTML = this.getInnerHTML();
+    widgetDiv.innerHTML = this.toHTML();
 
     // Send denormalized value directly to backend
     const valueToSend = skewedValue;
@@ -387,7 +378,7 @@ export class VerticalSlider {
     }, this.vscode);
   }
 
-  getInnerHTML() {
+  toHTML() {
     const range = CabbageUtils.getChannelRange(this.props, 0);
     const currentValue = this.props.channels[0].range.value ?? range.defaultValue;
     const popup = document.getElementById('popupValue');
@@ -460,6 +451,9 @@ export class VerticalSlider {
       ${valueTextElement}
     </svg>
     `;
+  }
+  render() {
+    this.widgetDiv.innerHTML = this.toHTML();
   }
 
   // Helper methods for skew functionality

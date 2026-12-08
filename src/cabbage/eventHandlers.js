@@ -339,12 +339,12 @@ async function groupSelectedWidgets() {
         if (containerDiv) {
             // Get the container widget instance and update its HTML
             const containerInstance = containerDiv.cabbageInstance || findWidgetByElementId(containerDivId);
-            if (containerInstance && typeof containerInstance.getInnerHTML === 'function') {
-                containerDiv.innerHTML = containerInstance.getInnerHTML();
+            if (containerInstance) {
                 // Also store minimized children on the instance used for updates
                 containerInstance.serializedChildren = minimizedChildren;
-            } else if (containerInstance) {
-                containerInstance.serializedChildren = minimizedChildren;
+                if (typeof containerInstance.render === 'function') {
+                    containerInstance.render();
+                }
             }
 
             // Use insertChildWidgets to properly render the children

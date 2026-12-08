@@ -246,7 +246,6 @@ export class IllumRotarySlider {
                     color: sliderColors(),
                 },
             }),
-            "type": "rotarySlider",
         };
         this.vscode = null;
         this.parameterIndex = 0;
@@ -261,10 +260,9 @@ export class IllumRotarySlider {
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign', 'style.backgroundColor',
             'knobScale',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("illum-rotary-styles", STYLES);
 
         const range = getRange(this.props);
@@ -309,6 +307,9 @@ export class IllumRotarySlider {
                 ${label}
                 ${valueText}
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

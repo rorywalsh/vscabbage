@@ -172,7 +172,6 @@ export class PunchRotarySlider {
                     color: sliderColors(),
                 },
             }),
-            "type": "rotarySlider",
         };
         this.vscode = null;
         this.parameterIndex = 0;
@@ -187,10 +186,9 @@ export class PunchRotarySlider {
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign', 'style.backgroundColor',
             'knobScale',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("punch-rotary-styles", STYLES);
 
         const range = getRange(this.props);
@@ -225,6 +223,9 @@ export class PunchRotarySlider {
                 ${label}
                 ${valueText}
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

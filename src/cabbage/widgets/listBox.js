@@ -60,17 +60,9 @@ export class ListBox {
                     "type": "number"
                 }
             ],
-            "visible": true,
-            "active": true,
             "automatable": true,
             "singleClick": false,
-            "type": "listBox",
-            "zIndex": 0,
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -112,7 +104,6 @@ export class ListBox {
         this.syncedDefaultLabel = undefined;
 
         // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
 
@@ -192,7 +183,7 @@ export class ListBox {
             gesture: "complete"
         }, this.vscode);
 
-        CabbageUtils.updateInnerHTML(this.props, this);
+        this.render();
     }
 
     canInteract() {
@@ -392,7 +383,7 @@ export class ListBox {
                 return { css: `${fontSize}px`, px: px };
             }
             // Non-px values (e.g. "1.2em") can't be measured cheaply: rows
-            // fall back to content-driven heights (see getInnerHTML).
+            // fall back to content-driven heights (see toHTML).
             return { css: String(fontSize), px: null };
         }
         const fitRowH = this.getInnerHeight() / Math.max(itemCount, 1);
@@ -416,7 +407,7 @@ export class ListBox {
         return Math.max(fitRowH, fontPx + ROW_VERTICAL_PADDING);
     }
 
-    getInnerHTML() {
+    toHTML() {
         this.syncRangeToItems();
 
         const items = this.getItemsArray();
@@ -468,5 +459,8 @@ export class ListBox {
                 ${listItemsHTML}
             </div>
         `;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 }

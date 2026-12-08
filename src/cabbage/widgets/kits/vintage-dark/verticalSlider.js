@@ -175,7 +175,6 @@ export class VintageVerticalSlider {
                     color: sliderColors(),
                 },
             }),
-            "type": "verticalSlider",
         };
         this.vscode = null;
         this.parameterIndex = 0;
@@ -189,10 +188,9 @@ export class VintageVerticalSlider {
             'style.borderRadius', 'style.borderWidth', 'style.borderColor',
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign', 'style.backgroundColor',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("vintage-vslider-styles", STYLES);
 
         const range = getRange(this.props);
@@ -221,6 +219,9 @@ export class VintageVerticalSlider {
                 ${label}
                 ${valueText}
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

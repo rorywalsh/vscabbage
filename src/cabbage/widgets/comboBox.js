@@ -23,16 +23,8 @@ export class ComboBox {
                 }
             ],
             "value": null,
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
             "automatable": true,
-            "type": "comboBox",
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -81,7 +73,6 @@ export class ComboBox {
         this.parameterIndex = 0;
         this.vscode = null;
         // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     pointerDown(evt) {
@@ -106,7 +97,7 @@ export class ComboBox {
             this.removeDropdown();
         }
 
-        CabbageUtils.updateInnerHTML(this.props, this);
+        this.render();
     }
 
     handleItemClick(item) {
@@ -130,7 +121,7 @@ export class ComboBox {
 
         // For string channels, persist the selected item locally so that any subsequent
         // widgetUpdate (e.g. from an async populate refresh) doesn't lose the selection
-        // when getInnerHTML falls back to items[range.value].
+        // when toHTML falls back to items[range.value].
         if (channelType === "string") {
             this.props.channels[0].stringValue = item;
         }
@@ -147,7 +138,7 @@ export class ComboBox {
 
         this.isOpen = false;
         this.removeDropdown();
-        CabbageUtils.updateInnerHTML(this.props, this);
+        this.render();
     }
 
 
@@ -337,7 +328,7 @@ export class ComboBox {
             this.isOpen = false;
             this.removeDropdown();
             widgetDiv.style.transform = 'translate(' + this.props.bounds.left + 'px,' + this.props.bounds.top + 'px)';
-            CabbageUtils.updateInnerHTML(this.props, this);
+            this.render();
         }
     }
 
@@ -378,12 +369,12 @@ export class ComboBox {
         return item;
     }
 
-    getInnerHTML() {
+    toHTML() {
         const items = this.getItemsArray();
 
         // Check if we should show defaultLabel
         const hasDefaultLabel = this.props.populate?.defaultLabel && this.props.populate.defaultLabel !== '';
-        console.log('ComboBox getInnerHTML: hasDefaultLabel=', hasDefaultLabel, 'defaultLabelCleared=', this.defaultLabelCleared, 'defaultLabel=', this.props.populate?.defaultLabel);
+        console.log('ComboBox toHTML: hasDefaultLabel=', hasDefaultLabel, 'defaultLabelCleared=', this.defaultLabelCleared, 'defaultLabel=', this.props.populate?.defaultLabel);
 
         // For string-type channels, stringValue is the ground truth for what's displayed.
         // It is set on restore (from saved state) and locally in handleItemClick when the
@@ -404,7 +395,7 @@ export class ComboBox {
                 : (items[this.props.channels[0].range.value] || items[0]);
         }
 
-        console.log('ComboBox getInnerHTML: selectedItem=', this.selectedItem);
+        console.log('ComboBox toHTML: selectedItem=', this.selectedItem);
 
         const alignMap = {
             'left': 'start',
@@ -470,5 +461,8 @@ export class ComboBox {
                     style="pointer-events: none;">${displayText}</text>
             </svg>
         `;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 }

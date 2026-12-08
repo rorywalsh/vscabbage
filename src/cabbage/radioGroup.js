@@ -30,9 +30,8 @@ export function handleRadioGroup(radioGroup, activeWidgetId) {
             range.value = range.min;
 
             // Update visual state
-            const widgetDiv = CabbageUtils.getWidgetDiv(groupWidget.props);
-            if (widgetDiv) {
-                widgetDiv.innerHTML = groupWidget.getInnerHTML();
+            if (typeof groupWidget.render === 'function') {
+                groupWidget.render();
                 // Send update to host
                 Cabbage.sendControlData({ channel: channelId, value: range.min, gesture: "complete" }, groupWidget.vscode || null);
             }

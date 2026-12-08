@@ -86,7 +86,6 @@ export class PunchComboBox {
                     color: comboColors(),
                 },
             }),
-            "type": "comboBox",
         };
         this.vscode = null;
         this.parameterIndex = 0;
@@ -100,7 +99,6 @@ export class PunchComboBox {
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     getItems() {
@@ -149,7 +147,7 @@ export class PunchComboBox {
         return Math.max(0, Math.min(items.length - 1, Math.round(index)));
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("punch-combo-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -182,6 +180,9 @@ export class PunchComboBox {
                     ${options}
                 </select>
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 
@@ -230,6 +231,6 @@ export class PunchComboBox {
 
             const messageValue = channelType === "string" ? select.value : valueToSend;
             sendValue(this, messageValue, "complete");
-            CabbageUtils.updateInnerHTML(this.props, this);
+            this.render();
         });
     }}

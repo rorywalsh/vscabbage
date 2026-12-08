@@ -4,6 +4,22 @@
 import { vscode, currentCsdPath, getCabbageMode } from "./sharedState.js";
 import { Cabbage } from "./cabbage.js";
 
+/**
+ * Props the framework supplies for every widget. Widget constructors only need
+ * to declare widget-specific props; these defaults are merged in by the
+ * framework before the CSD/backend props are applied.
+ */
+const COMMON_WIDGET_PROPS = Object.freeze({
+  zIndex: 0,
+  visible: true,
+  active: true,
+  automatable: false,
+  persistence: Object.freeze({ preset: true, session: true }),
+});
+
+/** Tracks props objects that are already wrapped by createReactiveProps(). */
+const reactivePropsTargets = new WeakSet();
+
 export class CabbageUtils {
   /**
    * Return a default range object. For drag interactions use increment 0.001, for click interactions use 1.
@@ -112,43 +128,33 @@ export class CabbageUtils {
     }
     return undefined;
   }
+  /**
+   * Compatibility helper: ask an in-place widget to render itself.
+   *
+   * New widgets should call this.render() directly. The element/channel
+   * arguments are kept for existing integrations that still call this helper.
+   */
   static updateInnerHTML(channelOrProps, instance, element = null) {
-    // If an element is provided, use it directly (preserve existing behaviour)
-    if (element) {
+    if (instance && typeof instance.render === 'function') {
       try {
-        element.innerHTML = instance.getInnerHTML();
+        instance.render();
       } catch (e) {
-        console.error('updateInnerHTML: failed to update provided element', e);
+        console.error('updateInnerHTML: widget.render() failed', e);
       }
       return;
     }
 
-    // Determine the target element:
-    // - If channelOrProps is an object, treat it as `props` and resolve via getWidgetDiv(props)
-    // - If it's a string, treat it as an element id/channel and use document.getElementById(id)
-    let targetElement = null;
-    let expectedId = null;
-    if (channelOrProps && typeof channelOrProps === 'object') {
-      expectedId = CabbageUtils.getWidgetDivId(channelOrProps);
-      targetElement = CabbageUtils.getWidgetDiv(channelOrProps);
-    } else {
-      expectedId = channelOrProps;
-      targetElement = document.getElementById(channelOrProps);
-    }
+    const targetElement = element
+      || (channelOrProps && typeof channelOrProps === 'object'
+        ? CabbageUtils.getWidgetDiv(channelOrProps)
+        : document.getElementById(channelOrProps));
 
-    if (targetElement) {
-      // If we have an expected id (string), optionally verify it matches the found element's id.
-      if (!expectedId || targetElement.id === expectedId) {
-        try {
-          targetElement.innerHTML = instance.getInnerHTML();
-        } catch (e) {
-          console.error('updateInnerHTML: failed to update innerHTML', e);
-        }
-      } else {
-        console.log('Element id mismatch in updateInnerHTML: expected', expectedId, 'found', targetElement.id);
+    if (targetElement && instance && typeof instance.toHTML === 'function') {
+      try {
+        targetElement.innerHTML = instance.toHTML();
+      } catch (e) {
+        console.error('updateInnerHTML: failed to update innerHTML', e);
       }
-    } else {
-      console.log('Element not found for updateInnerHTML:', channelOrProps);
     }
   }
 
@@ -297,6 +303,55 @@ export class CabbageUtils {
   }
 
   /**
+   * Build the props object for a widget: common framework defaults + the
+   * widget's own props + the framework-supplied type, with the reactive proxy
+   * installed once.
+   *
+   * This is called by WidgetManager after construction, so widget authors no
+   * longer need to repeat common props or call createReactiveProps().
+   *
+   * @param {Object} widget - The widget instance (this).
+   * @param {string} type - The widget type used to create the instance.
+   * @param {Object} ownProps - Props declared by the widget constructor.
+   * @returns {Proxy} The live props object.
+   */
+  static createWidgetProps(widget, type, ownProps = {}) {
+    if (reactivePropsTargets.has(ownProps)) {
+      // Transitional path: the widget already installed its own proxy.
+      // Still fill any missing framework defaults and force the type.
+      for (const [key, value] of Object.entries(COMMON_WIDGET_PROPS)) {
+        if (key === 'persistence') {
+          ownProps.persistence = {
+            ...COMMON_WIDGET_PROPS.persistence,
+            ...(ownProps.persistence || {}),
+          };
+        } else if (typeof ownProps[key] === 'undefined') {
+          ownProps[key] = value;
+        }
+      }
+      if (type) {
+        ownProps.type = type;
+      }
+      return ownProps;
+    }
+
+    const merged = {
+      ...COMMON_WIDGET_PROPS,
+      ...ownProps,
+      persistence: {
+        ...COMMON_WIDGET_PROPS.persistence,
+        ...(ownProps.persistence || {}),
+      },
+    };
+
+    if (type) {
+      merged.type = type;
+    }
+
+    return CabbageUtils.createReactiveProps(widget, merged);
+  }
+
+  /**
    * Wrap a props object in a Proxy that reacts to common widget property changes.
    * The proxy will toggle pointer-events for 'visible' and 'active', and perform
    * safe cleanup when a widget is disabled (active = false).
@@ -344,7 +399,7 @@ export class CabbageUtils {
       return false;
     }
 
-    return new Proxy(props, {
+    const proxy = new Proxy(props, {
       set: (target, key, value) => {
         const oldValue = target[key];
         // assign the new value
@@ -415,6 +470,9 @@ export class CabbageUtils {
         return true;
       }
     });
+
+    reactivePropsTargets.add(proxy);
+    return proxy;
   }
   /**
    * this function will return the number of plugin parameter in our widgets array

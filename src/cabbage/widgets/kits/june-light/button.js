@@ -120,7 +120,6 @@ export class JuneButton {
                     color: toggleColors(),
                 },
             }),
-            "type": "button",
         };
         this.vscode = null;
         this.parameterIndex = 0;
@@ -134,7 +133,6 @@ export class JuneButton {
             'style.on', 'style.off', 'style.hover', 'style.active',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     labelText(isOn) {
@@ -148,7 +146,7 @@ export class JuneButton {
         return "";
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("june-button-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -171,6 +169,9 @@ export class JuneButton {
                     ${label}
                 </button>
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

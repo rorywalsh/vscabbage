@@ -26,17 +26,9 @@ export class FileButton extends Button {
           "type": "string"
         }],
       "value": null,
-      "zIndex": 0,
-      "visible": true,
-      "active": true,
       "automatable": false,
       "radioGroup": -1,
-      "type": "fileButton",
 
-      "persistence": {
-        "preset": true,
-        "session": true
-      },
 
       "style": {
         "opacity": 1,
@@ -84,7 +76,6 @@ export class FileButton extends Button {
     this.isMouseInside = false;
     this.parameterIndex = 0;
     // Wrap props with reactive proxy to unify visible/active handling
-    this.props = CabbageUtils.createReactiveProps(this, this.props);
   }
 
   pointerDown(evt) {
@@ -110,7 +101,7 @@ export class FileButton extends Button {
       });
     }
 
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
   }
 
   openNativeFileDialog() {

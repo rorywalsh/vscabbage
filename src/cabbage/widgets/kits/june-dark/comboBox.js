@@ -97,7 +97,6 @@ export class JuneComboBox {
                     color: comboColors(),
                 },
             }),
-            "type": "comboBox",
         };
         this.vscode = null;
         this.parameterIndex = 0;
@@ -111,7 +110,6 @@ export class JuneComboBox {
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     getItems() {
@@ -160,7 +158,7 @@ export class JuneComboBox {
         return Math.max(0, Math.min(items.length - 1, Math.round(index)));
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("june-combo-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -193,6 +191,9 @@ export class JuneComboBox {
                     ${options}
                 </select>
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 
@@ -241,6 +242,6 @@ export class JuneComboBox {
 
             const messageValue = channelType === "string" ? select.value : valueToSend;
             sendValue(this, messageValue, "complete");
-            CabbageUtils.updateInnerHTML(this.props, this);
+            this.render();
         });
     }}

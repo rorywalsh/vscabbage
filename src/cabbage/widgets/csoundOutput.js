@@ -23,16 +23,8 @@ export class CsoundOutput {
                     "range": { "defaultValue": 0, "increment": 1, "max": 1, "min": 0, "skew": 1 }
                 }
             ],
-            "visible": true,
-            "active": true,
             "automatable": false,
-            "type": "csoundOutput",
-            "zIndex": 0,
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -52,11 +44,10 @@ export class CsoundOutput {
         };
 
         // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
 
     }
 
-    getInnerHTML() {
+    toHTML() {
         const fontSize = this.props.style.fontSize === "auto" ? Math.max(this.props.bounds.height * 0.8, 12) : this.props.style.fontSize;
         const alignMap = {
             'left': 'start',
@@ -73,6 +64,9 @@ export class CsoundOutput {
 ${this.props.label.text}
         </textarea>
     `;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
     appendText(newText, widgetDiv) {

@@ -194,29 +194,36 @@ Webview widget → backend message contract (real widget classes loaded via the 
 - An inactive button emits no `controlData`.
 - A label's background rect sets `pointer-events="none"` when inactive and `"all"` when active.
 
-### `widgetInPlaceRendering.test.ts` — 5 tests
-Widget lifecycle for in-place renderers (canvas, Preact/React, Web Components).
-- A widget with `render()` but no `getInnerHTML()` inserts successfully.
-- `this.widgetDiv` is assigned before the first `render()`.
-- Value-only and full `widgetJson` updates call `render()` instead of replacing `innerHTML`.
-- `mount(widgetDiv, mode)` receives the wrapper, merged bounds and fixed mode; `unmount()` runs at most once.
+### `widgetInPlaceRendering.test.ts` — 7 tests
+Widget lifecycle for render-owned DOM (canvas, Preact/React, Web Components).
+- A render-only widget inserts successfully and gets `widgetDiv` before `render()`.
+- Value-only and full `widgetJson` updates call `render()`.
+- `changedProps` reports `['value']`, top-level changes and nested style changes.
+- `channels` changes report both `'channels'` and `'value'`.
+- `mount(widgetDiv, mode)` receives the wrapper, merged bounds and fixed mode.
 - `unmountAllWidgets()` unmounts each widget exactly once during a rebuild.
 
 ### `genTableLifecycle.test.ts` — 2 tests
 The built-in canvas widget after moving canvas setup into mount/render.
-- `genTable` has no `getInnerHTML()` and mounts/renders its canvas directly into the wrapper.
+- `genTable` mounts/renders its canvas directly into the wrapper.
 - Edit-mode mounting does not register performance listeners.
 
 ### `widgetMountSmoke.test.ts` — 2 tests
-Constructs and mounts every built-in widget and every kit widget in both edit and performance mode.
-- All built-in widgets mount/unmount without throwing.
-- All kit widgets load, mount/unmount without throwing.
+Constructs, mounts and renders every built-in widget and every kit widget in both edit and performance mode.
+- All built-in widgets mount/render/unmount without throwing.
+- All kit widgets load, mount/render/unmount without throwing.
 
 ### `widgetUnmountCleanup.test.ts` — 3 tests
 One-shot cleanup for widgets with resources outside their own subtree.
 - `comboBox` removes its document pointerdown listener.
 - `keyboard` removes its document MIDI listener.
 - `xyPad` cancels its active animation frame.
+
+### `widgetProps.test.ts` — 3 tests
+Framework-owned widget props.
+- Common defaults, forced `type` and widget overrides.
+- Reactive pointer-events proxy installation.
+- Existing reactive props objects are not double-wrapped.
 
 ### `numberSliderLabel.test.ts` — 6 tests
 `numberSlider` static label rendering (real widget class loaded via the esbuild harness).

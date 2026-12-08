@@ -146,7 +146,6 @@ export class IllumHorizontalSlider {
                     color: sliderColors(),
                 },
             }),
-            "type": "horizontalSlider",
         };
         this.vscode = null;
         this.parameterIndex = 0;
@@ -160,10 +159,9 @@ export class IllumHorizontalSlider {
             'style.borderRadius', 'style.borderWidth', 'style.borderColor',
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign', 'style.backgroundColor',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("illum-hslider-styles", STYLES);
 
         const range = getRange(this.props);
@@ -192,6 +190,9 @@ export class IllumHorizontalSlider {
                 </div>
                 ${valueText}
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

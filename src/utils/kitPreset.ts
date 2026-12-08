@@ -246,7 +246,6 @@ export function buildKitWidgetSource(options: BuildKitWidgetSourceOptions): stri
 //
 // cabbage-widget-type: ${type}
 
-import { CabbageUtils } from "cabbage/utils.js";
 import { ${baseClass} } from "cabbage/widgets/${type}.js";
 
 export class ${className} extends ${baseClass} {
@@ -255,9 +254,9 @@ export class ${className} extends ${baseClass} {
     constructor() {
         super();
         // Start from this widget's built-in defaults, then layer the captured
-        // preset over them, and re-wrap the result reactively.
+        // preset over them. The framework installs the reactive props proxy.
         const base = JSON.parse(JSON.stringify(this.props));
-        this.props = CabbageUtils.createReactiveProps(this, deepMerge(base, PRESET));
+        this.props = deepMerge(base, PRESET);
         // Merge with any widget-specific hidden props, then lock the captured
         // properties that were left unchecked.
         this.hiddenProps = Array.from(new Set([...(this.hiddenProps || []), ...HIDDEN_PROPS]));

@@ -21,12 +21,8 @@ export class InfoButton extends Button {
             },
             "channels": [{ "id": "infoButton", "event": "valueChanged" }],
             "value": null,
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
             "automatable": false,
             "radioGroup": -1,
-            "type": "infoButton",
 
             "style": {
                 "opacity": 1,
@@ -73,7 +69,6 @@ export class InfoButton extends Button {
         this.isMouseInside = false;
         this.parameterIndex = 0;
         // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     pointerDown(evt) {
@@ -92,7 +87,7 @@ export class InfoButton extends Button {
             console.warn("Cabbage: InfoButton has no url or file property set");
         }
 
-        CabbageUtils.updateInnerHTML(this.props, this);
+        this.render();
     }
 
 }
