@@ -19,16 +19,8 @@ export class GenTable {
                 "height": 100
             },
             "channels": [],
-            "visible": true,
-            "active": true,
             "automatable": false,
-            "type": "genTable",
-            "zIndex": 0,
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -72,21 +64,6 @@ export class GenTable {
         // Cache for the waveform rendering (for performance)
         this.waveformCanvas = null;
         this.waveformCtx = null;
-
-        // Wrap props with reactive proxy to watch for samples changes
-        this.props = CabbageUtils.createReactiveProps(this, this.props, {
-            watchKeys: ['samples', 'totalSamples'],
-            onPropertyChange: (change) => {
-                // Redraw when samples array changes
-                if (change.key === 'samples' || change.key === 'totalSamples') {
-                    if (this.canvas && this.waveformCanvas) {
-                        this.render();
-                    } else {
-                        console.warn(`Cabbage: GenTable cannot render - canvas=${!!this.canvas}, waveformCanvas=${!!this.waveformCanvas}`);
-                    }
-                }
-            }
-        });
     }
 
 

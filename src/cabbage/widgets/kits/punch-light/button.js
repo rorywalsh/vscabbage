@@ -130,7 +130,6 @@ export class PunchButton {
                     color: toggleColors(),
                 },
             }),
-            "type": "button",
         };
         this.vscode = null;
         this.parameterIndex = 0;
@@ -144,7 +143,6 @@ export class PunchButton {
             'style.on', 'style.off', 'style.hover', 'style.active',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     labelText(isOn) {
@@ -158,7 +156,7 @@ export class PunchButton {
         return "";
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("punch-button-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -182,6 +180,9 @@ export class PunchButton {
                     ${label}
                 </button>
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

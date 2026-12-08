@@ -22,17 +22,9 @@ export class XyPad {
                 { "id": "rangeY", "event": "mouseDragY", "range": { "min": 0, "max": 1, "defaultValue": 0.5, "skew": 1, "increment": 0.001 } }
             ],
             "value": null,
-            "visible": true,
-            "active": true,
             "popup": true,
             "automatable": true,
-            "type": "xyPad",
-            "zIndex": 0,
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -68,7 +60,6 @@ export class XyPad {
         this.upListener = this.pointerUp.bind(this);
         this.vscode = null;
         // Wrap props with reactive proxy to handle active/visible toggling and cleanup
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
         this.isMouseDown = false;
         this.decimalPlaces = 0;
         this.ballX = 0.5; // Normalized position [0,1]
@@ -397,7 +388,7 @@ export class XyPad {
         }
     }
 
-    getInnerHTML() {
+    toHTML() {
         const padWidth = this.props.bounds.width;
         const padHeight = this.props.bounds.height;
         const strokeWidth = this.props.style.borderWidth;
@@ -579,6 +570,9 @@ export class XyPad {
 
         html += `</div>`;
         return html;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
     mount(widgetDiv, mode) {

@@ -1772,13 +1772,11 @@ export class PropertyPanel {
                 if (widget.props['type'] === 'form') {
                     widget.updateSVG();
                 } else if (typeof widget.render === 'function') {
-                    widget.render(); // Redraw in-place widgets (canvas, DOM renderers, ...)
+                    widget.render([String(path).split('.')[0]]);
                 } else if (typeof widget.updateTable === 'function') {
                     widget.updateTable(); // Backward compatibility
-                } else if (widgetDiv) {
-                    widgetDiv.innerHTML = widget.getInnerHTML();
                 } else {
-                    console.warn('PropertyPanel: widgetDiv is null for', widgetDivId, '- cannot update innerHTML');
+                    console.warn('PropertyPanel: widget has no render() for', widgetDivId);
                 }
 
                 // Update widget styles if the index or zIndex property changed
@@ -1842,8 +1840,8 @@ export class PropertyPanel {
             if (widgetDiv) {
                 if (widget.props['type'] === 'form') {
                     widget.updateSVG();
-                } else {
-                    widgetDiv.innerHTML = widget.getInnerHTML();
+                } else if (typeof widget.render === 'function') {
+                    widget.render([String(path).split('.')[0]]);
                 }
 
                 // Update widget styles if zIndex changed
@@ -2091,11 +2089,8 @@ export class PropertyPanel {
                             widget.updateTable(); // Update table for gentable type
                         } else if (widget.props.type === "form") {
                             widget.updateSVG(); // Update SVG for form type
-                        } else {
-                            const widgetDiv = CabbageUtils.getWidgetDiv(widget.props);
-                            if (widgetDiv) {
-                                widgetDiv.innerHTML = widget.getInnerHTML(); // Update HTML for other types
-                            }
+                        } else if (typeof widget.render === 'function') {
+                            widget.render();
                         }
                     }
                     console.log('PropertyPanel: creating new PropertyPanel instance for widget:', name);

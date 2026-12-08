@@ -19,16 +19,8 @@ export class OptionButton {
       },
       "channels": [{ "id": "optionButton", "event": "valueChanged", "range": { "min": 0, "max": 2, "defaultValue": 0, "skew": 1, "increment": 1 } }],
       "value": null,
-      "zIndex": 0,
-      "visible": true,
-      "active": true,
       "automatable": true,
-      "type": "optionButton",
 
-      "persistence": {
-        "preset": true,
-        "session": true
-      },
 
       "style": {
         "opacity": 1,
@@ -50,7 +42,6 @@ export class OptionButton {
     this.isMouseInside = false;
     this.parameterIndex = 0;
     // Wrap props with reactive proxy to unify visible/active handling
-    this.props = CabbageUtils.createReactiveProps(this, this.props);
   }
 
 
@@ -59,7 +50,7 @@ export class OptionButton {
       return '';
     }
     this.isMouseDown = false;
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
   }
 
   pointerDown(evt) {
@@ -75,7 +66,7 @@ export class OptionButton {
     const currentValue = this.props.channels[0].range.value || 0;
     this.props.channels[0].range.value = (currentValue + 1) % itemsLength;
 
-    CabbageUtils.updateInnerHTML(this.props, this, evt.currentTarget);
+    this.render();
 
     Cabbage.sendControlData({ channel: CabbageUtils.getChannelId(this.props), value: this.props.channels[0].range.value }, this.vscode);
   }
@@ -98,7 +89,7 @@ export class OptionButton {
       return '';
     }
     this.isMouseOver = true;
-    evt.currentTarget.innerHTML = this.getInnerHTML();
+    evt.currentTarget.innerHTML = this.toHTML();
   }
 
   pointerLeave(evt) {
@@ -107,7 +98,7 @@ export class OptionButton {
       return '';
     }
     this.isMouseOver = false;
-    evt.currentTarget.innerHTML = this.getInnerHTML();
+    evt.currentTarget.innerHTML = this.toHTML();
   }
 
   handleMouseMove(evt) {
@@ -122,7 +113,7 @@ export class OptionButton {
 
     if (this.isMouseInside !== isInside) {
       this.isMouseInside = isInside;
-      evt.currentTarget.innerHTML = this.getInnerHTML();
+      evt.currentTarget.innerHTML = this.toHTML();
     }
   }
 
@@ -140,10 +131,10 @@ export class OptionButton {
     widgetDiv.addEventListener("mouseleave", () => {
       this.isMouseInside = false;
       widgetDiv.style.cursor = "default"; // Reset cursor to default
-      CabbageUtils.updateInnerHTML(this.props, this);
+      this.render();
     });
   }
-  getInnerHTML() {
+  toHTML() {
     const alignMap = {
       'left': 'start',
       'center': 'middle',
@@ -178,5 +169,8 @@ export class OptionButton {
                   fill="${this.props.style.fontColor}" text-anchor="${svgAlign}" alignment-baseline="middle">${currentText}</text>
             </svg>
         `;
+  }
+  render() {
+    this.widgetDiv.innerHTML = this.toHTML();
   }
 }

@@ -19,16 +19,8 @@ export class GroupBox {
             "channels": [
                 { "id": "groupbox", "event": "valueChanged" }
             ],
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
             "automatable": false,
-            "type": "groupBox",
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -48,7 +40,6 @@ export class GroupBox {
             }
         };
         // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
 
@@ -61,7 +52,7 @@ export class GroupBox {
     pointerDown() {
     }
 
-    getInnerHTML() {
+    toHTML() {
         const width = Number(this.props.bounds.width) || 200;
         const height = Number(this.props.bounds.height) || 150;
 
@@ -164,5 +155,8 @@ export class GroupBox {
                 </svg>
             </div>
         `;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 }

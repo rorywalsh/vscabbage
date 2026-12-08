@@ -21,8 +21,6 @@ export class Form {
           "range": { "defaultValue": 0, "increment": 1, "max": 1, "min": 0, "skew": 1, "value": 0 }
         }
       ],
-      "type": "form",
-      "zIndex": 0,
       "value": 0,
       "automatable": false,
 
@@ -156,12 +154,15 @@ export class Form {
     }
   }
 
-  getInnerHTML() {
+  toHTML() {
     return `
       <svg class="widget-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.props.size.width} ${this.props.size.height}" width="100%" height="100%" preserveAspectRatio="none" style="position: relative; z-index: 0;">
         <rect width="${this.props.size.width}" height="${this.props.size.height}" x="0" y="0" rx="2" ry="2" fill="${this.props.style.backgroundColor}" />
       </svg>
     `;
+  }
+  render() {
+    this.widgetDiv.innerHTML = this.toHTML();
   }
 
   updateSVG() {
@@ -190,7 +191,7 @@ export class Form {
       }
     } else {
       // Add the SVG since it doesn't exist
-      parentDiv.insertAdjacentHTML('beforeend', this.getInnerHTML());
+      parentDiv.insertAdjacentHTML('beforeend', this.toHTML());
     }
   }
 }

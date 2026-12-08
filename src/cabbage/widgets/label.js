@@ -33,16 +33,8 @@ export class Label {
                 "range": { "defaultValue": 0, "increment": 1, "max": 1, "min": 0, "skew": 1 },
                 "event": "valueChanged"
             }],
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
             "automatable": false,
-            "type": "label",
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -59,7 +51,6 @@ export class Label {
         };
         this.vscode = null;
         // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
 
@@ -118,7 +109,7 @@ export class Label {
         return fontSize;
     }
 
-    getInnerHTML() {
+    toHTML() {
         const fontSize = this.getFontSize();
 
         const alignMap = {
@@ -149,5 +140,8 @@ export class Label {
                 </svg>
             </div>
         `;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 }

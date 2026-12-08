@@ -20,16 +20,8 @@ export class TextEditor {
                 { "id": "comboBox", "event": "valueChanged" }
             ],
 
-            "visible": true,
-            "active": true,
             "automatable": false,
-            "type": "textEditor",
-            "zIndex": 0,
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -45,10 +37,9 @@ export class TextEditor {
             }
         };
         this.vscode = null;
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         const fontSize = this.props.style.fontSize === "auto" ? Math.max(this.props.bounds.height * 0.8, 12) : this.props.style.fontSize;
         const alignMap = {
             'left': 'start',
@@ -65,5 +56,8 @@ export class TextEditor {
 ${this.props.label.text}
         </textarea>
     `;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 }

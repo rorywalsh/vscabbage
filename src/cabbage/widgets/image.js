@@ -25,16 +25,8 @@ export class Image {
                 }
             ],
             "value": 0,
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
             "automatable": false,
-            "type": "image",
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -67,7 +59,6 @@ export class Image {
 
         this.vscode = null;
         // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
 
@@ -96,7 +87,7 @@ export class Image {
         });
     }
 
-    getInnerHTML() {
+    toHTML() {
         const outlineOffset = this.props.style.borderWidth / 2;
         const rotationDegrees = this.props.rotate.radians * (180 / Math.PI);
         const transformOriginX = this.props.rotate.x + this.props.bounds.left;
@@ -159,5 +150,8 @@ export class Image {
                   stroke="${this.props.style.borderColor}" stroke-width="${this.props.style.borderWidth}" pointer-events="${pointerEvents}"></rect>
         </svg>
     `;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 }

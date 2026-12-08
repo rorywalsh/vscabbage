@@ -209,7 +209,6 @@ export class VintageRotarySlider {
                     color: sliderColors(),
                 },
             }),
-            "type": "rotarySlider",
         };
         this.vscode = null;
         this.parameterIndex = 0;
@@ -224,10 +223,9 @@ export class VintageRotarySlider {
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign', 'style.backgroundColor',
             'knobScale',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("vintage-rotary-styles", STYLES);
 
         const range = getRange(this.props);
@@ -263,6 +261,9 @@ export class VintageRotarySlider {
                 ${label}
                 ${valueText}
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 
