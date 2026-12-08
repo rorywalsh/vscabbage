@@ -9,11 +9,6 @@ import { getCabbageMode } from "../sharedState.js";
 export class NumberSlider {
     constructor() {
         this.props = {
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
-            "persistence": { "preset": true, "session": true },
-            "type": "numberSlider",
             "bounds": {
                 "top": 10,
                 "left": 10,

@@ -10,11 +10,6 @@ import { CabbageUtils } from "../utils.js";
 export class TextEditor {
     constructor() {
         this.props = {
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
-            "persistence": { "preset": true, "session": true },
-            "type": "textEditor",
             "bounds": {
                 "top": 0,
                 "left": 0,

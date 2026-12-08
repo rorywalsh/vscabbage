@@ -95,11 +95,6 @@ export function isEditMode() {
 
 export function baseProps(type, overrides = {}) {
     return {
-        zIndex: 0,
-        visible: true,
-        active: true,
-        persistence: { preset: true, session: true },
-        type,
         bounds: { top: 10, left: 10, width: 100, height: 100 },
         channels: [{
             id: type,

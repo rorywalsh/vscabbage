@@ -11,11 +11,6 @@ import { getCabbageMode, vscode as sharedVscode } from "../sharedState.js";
 export class Form {
   constructor() {
     this.props = {
-        "zIndex": 0,
-        "visible": true,
-        "active": true,
-        "persistence": { "preset": true, "session": true },
-        "type": "form",
       "size": {
         "width": 600,
         "height": 300

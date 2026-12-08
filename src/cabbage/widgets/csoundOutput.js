@@ -10,11 +10,6 @@ import { CabbageUtils } from "../utils.js";
 export class CsoundOutput {
     constructor() {
         this.props = {
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
-            "persistence": { "preset": true, "session": true },
-            "type": "csoundOutput",
             "bounds": {
                 "top": 0,
                 "left": 0,

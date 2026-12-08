@@ -9,11 +9,6 @@ import { getCabbageMode } from "../sharedState.js";
 export class VerticalSlider {
   constructor() {
     this.props = {
-        "zIndex": 0,
-        "visible": true,
-        "active": true,
-        "persistence": { "preset": true, "session": true },
-        "type": "verticalSlider",
       "bounds": {
         "top": 10,
         "left": 10,

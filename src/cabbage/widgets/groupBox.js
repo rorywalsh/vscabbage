@@ -10,11 +10,6 @@ import { CabbageUtils } from "../utils.js";
 export class GroupBox {
     constructor() {
         this.props = {
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
-            "persistence": { "preset": true, "session": true },
-            "type": "groupBox",
             "bounds": {
                 "top": 0,
                 "left": 0,

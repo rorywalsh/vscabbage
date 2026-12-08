@@ -11,11 +11,6 @@ import { getCabbageMode } from "../sharedState.js";
 export class Image {
     constructor() {
         this.props = {
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
-            "persistence": { "preset": true, "session": true },
-            "type": "image",
             "bounds": {
                 "top": 0,
                 "left": 0,

@@ -13,11 +13,6 @@ export class FileButton extends Button {
   constructor() {
     super();
     this.props = {
-        "zIndex": 0,
-        "visible": true,
-        "active": true,
-        "persistence": { "preset": true, "session": true },
-        "type": "fileButton",
       "bounds": {
         "top": 10,
         "left": 10,

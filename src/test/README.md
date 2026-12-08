@@ -225,10 +225,6 @@ Framework-owned widget props.
 - Reactive pointer-events proxy installation.
 - Existing reactive props objects are not double-wrapped.
 
-### `widgetSourceDescriptors.test.ts` — 1 test
-Static guard for the C++ descriptor extractor.
-- Every built-in widget's `this.props` literal still contains `type`, `zIndex`, `visible`, `active` and `persistence`, with the expected type name.
-
 ### `numberSliderLabel.test.ts` — 6 tests
 `numberSlider` static label rendering (real widget class loaded via the esbuild harness).
 - No label region when `label.text` is empty.

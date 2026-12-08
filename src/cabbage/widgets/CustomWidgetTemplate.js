@@ -22,7 +22,7 @@ import { CabbageUtils } from "cabbage/utils.js";
  * To create a new widget:
  * 1. Use the command "Cabbage: Create New Custom Widget" to scaffold this template
  * 2. Change the class name from CustomWidgetTemplate to your widget name
- * 3. Declare your props, including the common backend fields (type, visible, active, etc.)
+ * 3. Add only your widget-specific props; the framework supplies common props and type
  * 4. Implement render() to create/update the widget's inner DOM. Simple HTML/SVG
  *    widgets can use toHTML() as a private markup builder
  * 5. Add any custom event listeners in mount() if needed
@@ -74,11 +74,6 @@ export class CustomWidgetTemplate {
         // from the backend via cabbageSetValue. Without it, value updates fail silently.
         /** @type {WidgetProps} */
         this.props = {
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
-            "persistence": { "preset": true, "session": true },
-            "type": "customWidget",
             "bounds": {
                 "top": 0,
                 "left": 0,

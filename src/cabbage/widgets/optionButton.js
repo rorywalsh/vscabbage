@@ -11,11 +11,6 @@ import { Cabbage } from "../cabbage.js";
 export class OptionButton {
   constructor() {
     this.props = {
-        "zIndex": 0,
-        "visible": true,
-        "active": true,
-        "persistence": { "preset": true, "session": true },
-        "type": "optionButton",
       "bounds": {
         "top": 10,
         "left": 10,
