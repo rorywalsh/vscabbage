@@ -1,6 +1,6 @@
 // Unit tests for the widget lifecycle contract around in-place renderers.
-// A widget that implements render() owns its inner DOM and does not need
-// to provide getInnerHTML(). This is the path used by canvas widgets and by
+// A widget implements render() to own its inner DOM.
+// This is the path used by canvas widgets and by
 // DOM renderers such as Preact, React or Web Components.
 // Run with: npm run test:unit
 import assert from 'assert';
@@ -11,6 +11,7 @@ class InPlaceWidget {
     widgetDiv: HTMLElement | null = null;
     renderCount = 0;
     unmountCalls = 0;
+    lastChangedProps: string[] | undefined | null = null;
 
     constructor() {
         this.props = {
@@ -30,10 +31,11 @@ class InPlaceWidget {
         };
     }
 
-    render() {
+    render(changedProps?: string[]) {
         if (!this.widgetDiv) {
             throw new Error('this.widgetDiv must be assigned before render()');
         }
+        this.lastChangedProps = changedProps;
         this.renderCount += 1;
         const value = this.props.channels[0].range.value;
         this.widgetDiv.textContent = `render:${value}`;
@@ -41,20 +43,6 @@ class InPlaceWidget {
 
     unmount() {
         this.unmountCalls += 1;
-    }
-}
-
-class InPlaceHtmlWidget extends InPlaceWidget {
-    innerHTMLCalls = 0;
-
-    constructor() {
-        super();
-        this.props.type = 'inPlaceHtmlWidget';
-    }
-
-    getInnerHTML() {
-        this.innerHTMLCalls += 1;
-        return '<div data-template>initial</div>';
     }
 }
 
@@ -70,7 +58,7 @@ class InPlaceCanvasWidget extends InPlaceWidget {
     }
 
     mount(widgetDiv: HTMLElement, mode: string) {
-        // A canvas-style widget may omit getInnerHTML(). mount() should see the
+        // A canvas-style widget: mount() should see the
         // wrapper, merged bounds and fixed mode, and should run only once.
         this.mountCalls += 1;
         this.mountHadWidgetDiv = this.widgetDiv === widgetDiv;
@@ -81,7 +69,6 @@ class InPlaceCanvasWidget extends InPlaceWidget {
 
 (globalThis as any).__widgetConstructors = {
     inPlaceWidget: InPlaceWidget,
-    inPlaceHtmlWidget: InPlaceHtmlWidget,
     inPlaceCanvasWidget: InPlaceCanvasWidget,
 };
 
@@ -157,7 +144,7 @@ describe('widget in-place rendering lifecycle', () => {
         widgets.length = 0;
     });
 
-    it('inserts a render() widget without getInnerHTML() and assigns widgetDiv first', async () => {
+    it('inserts a render-only widget and assigns widgetDiv first', async () => {
         await WidgetManager.insertWidget('inPlaceWidget', widgetProps('inPlaceWidget'), '');
 
         const div = document.getElementById('dom1') as HTMLElement;
@@ -166,44 +153,77 @@ describe('widget in-place rendering lifecycle', () => {
         const widget = (div as any).cabbageInstance;
         assert.strictEqual(widget.widgetDiv, div, 'widgetDiv should be assigned before render');
         assert.strictEqual(widget.renderCount, 1, 'render should render during insertion');
+        assert.strictEqual(widget.lastChangedProps, undefined, 'initial render should be a full render');
         assert.strictEqual(div.textContent, 'render:0');
     });
 
-    it('uses render() for value-only updates instead of replacing innerHTML', async () => {
-        await WidgetManager.insertWidget('inPlaceHtmlWidget', widgetProps('inPlaceHtmlWidget'), '');
+    it('uses render() for value-only updates', async () => {
+        await WidgetManager.insertWidget('inPlaceWidget', widgetProps('inPlaceWidget'), '');
 
         const div = document.getElementById('dom1') as HTMLElement;
         const widget = (div as any).cabbageInstance;
         const rendersAfterInsert = widget.renderCount;
-        const htmlCallsAfterInsert = widget.innerHTMLCalls;
 
         await WidgetManager.updateWidget({ id: 'dom1', value: 0.75 });
 
         assert.strictEqual(widget.renderCount, rendersAfterInsert + 1);
-        assert.strictEqual(widget.innerHTMLCalls, htmlCallsAfterInsert, 'value updates must not rebuild innerHTML');
+        assert.deepStrictEqual(widget.lastChangedProps, ['value']);
         assert.strictEqual(div.textContent, 'render:0.75');
     });
 
-    it('uses render() for full widgetJson updates instead of replacing innerHTML', async () => {
-        await WidgetManager.insertWidget('inPlaceHtmlWidget', widgetProps('inPlaceHtmlWidget'), '');
+    it('uses render() for full widgetJson updates', async () => {
+        await WidgetManager.insertWidget('inPlaceWidget', widgetProps('inPlaceWidget'), '');
 
         const div = document.getElementById('dom1') as HTMLElement;
         const widget = (div as any).cabbageInstance;
         const rendersAfterInsert = widget.renderCount;
-        const htmlCallsAfterInsert = widget.innerHTMLCalls;
 
         await WidgetManager.updateWidget({
             id: 'dom1',
             widgetJson: JSON.stringify({
-                ...widgetProps('inPlaceHtmlWidget'),
+                ...widgetProps('inPlaceWidget'),
                 bounds: { top: 30, left: 40, width: 140, height: 70 },
             }),
         });
 
         assert.strictEqual(widget.renderCount, rendersAfterInsert + 1);
-        assert.strictEqual(widget.innerHTMLCalls, htmlCallsAfterInsert, 'property updates must not rebuild innerHTML');
+        assert.ok(widget.lastChangedProps?.includes('bounds'));
         assert.strictEqual(div.style.width, '140px');
         assert.strictEqual(div.style.height, '70px');
+    });
+
+    it('marks both channels and value when channel data changes', async () => {
+        await WidgetManager.insertWidget('inPlaceWidget', widgetProps('inPlaceWidget'), '');
+        const div = document.getElementById('dom1') as HTMLElement;
+        const widget = (div as any).cabbageInstance;
+        widget.lastChangedProps = null;
+
+        await WidgetManager.updateWidget({
+            id: 'dom1',
+            widgetJson: JSON.stringify({
+                channels: [{
+                    id: 'dom1',
+                    event: 'valueChanged',
+                    range: { min: 0, max: 1, value: 0.5, defaultValue: 0, increment: 0.001 },
+                }],
+            }),
+        });
+
+        assert.ok(widget.lastChangedProps?.includes('channels'));
+        assert.ok(widget.lastChangedProps?.includes('value'));
+    });
+
+    it('reports nested style changes as a top-level style change', async () => {
+        await WidgetManager.insertWidget('inPlaceWidget', widgetProps('inPlaceWidget'), '');
+        const div = document.getElementById('dom1') as HTMLElement;
+        const widget = (div as any).cabbageInstance;
+
+        await WidgetManager.updateWidget({
+            id: 'dom1',
+            widgetJson: JSON.stringify({ style: { opacity: 0.25 } }),
+        });
+
+        assert.deepStrictEqual(widget.lastChangedProps, ['style']);
     });
 
     it('unmounts every widget once during a rebuild', async () => {
@@ -217,7 +237,7 @@ describe('widget in-place rendering lifecycle', () => {
         assert.strictEqual(widget.unmountCalls, 1);
     });
 
-    it('updates a mount() widget that omits getInnerHTML()', async () => {
+    it('calls mount() once with the wrapper, merged bounds and fixed mode', async () => {
         await WidgetManager.insertWidget('inPlaceCanvasWidget', widgetProps('inPlaceCanvasWidget'), '');
 
         const div = document.getElementById('dom1') as HTMLElement;

@@ -1,5 +1,5 @@
 // Unit tests for numberSlider's static label rendering. These load the real
-// widget class from the plain-ESM source and exercise getInnerHTML() under
+// widget class from the plain-ESM source and exercise render() under
 // jsdom, checking that label.text is rendered and label.align splits the box
 // the same way Cabbage 2's nslider did.
 // Run with: npm run test:unit
@@ -49,7 +49,7 @@ function countTextField(html: string): number {
 
 describe('numberSlider label rendering', () => {
     it('renders only the value when label.text is empty', () => {
-        const html = makeSlider().getInnerHTML();
+        const html = makeSlider().toHTML();
         assert.strictEqual(countTextField(html), 1);
         assert.ok(!html.includes('<foreignObject x="0" y="0" width="60" height="30">'),
             'an unlabelled slider should keep its single full-size value region');
@@ -58,7 +58,7 @@ describe('numberSlider label rendering', () => {
     it('renders the label above the value by default', () => {
         const slider = makeSlider();
         slider.props.label.text = 'Gain';
-        const html = slider.getInnerHTML();
+        const html = slider.toHTML();
 
         assert.strictEqual(countTextField(html), 2);
         assert.ok(html.includes('Gain'));
@@ -72,7 +72,7 @@ describe('numberSlider label rendering', () => {
             const slider = makeSlider();
             slider.props.label.text = 'Gain';
             slider.props.label.align = align;
-            const html = slider.getInnerHTML();
+            const html = slider.toHTML();
             assert.ok(html.includes('<foreignObject x="0" y="0" width="60" height="30">'), align);
         }
     });
@@ -82,7 +82,7 @@ describe('numberSlider label rendering', () => {
             const slider = makeSlider();
             slider.props.label.text = 'Gain';
             slider.props.label.align = align;
-            const html = slider.getInnerHTML();
+            const html = slider.toHTML();
             assert.ok(html.includes('<foreignObject x="0" y="30" width="60" height="30">'), align);
             assert.ok(html.includes('<foreignObject x="0" y="0" width="60" height="30">'), align);
         }
@@ -92,14 +92,14 @@ describe('numberSlider label rendering', () => {
         const left = makeSlider();
         left.props.label.text = 'Gain';
         left.props.label.align = 'left';
-        const leftHtml = left.getInnerHTML();
+        const leftHtml = left.toHTML();
         assert.ok(leftHtml.includes('<foreignObject x="0" y="0" width="30" height="60">'));
         assert.ok(leftHtml.includes('<foreignObject x="30" y="0" width="30" height="60">'));
 
         const right = makeSlider();
         right.props.label.text = 'Gain';
         right.props.label.align = 'right';
-        const rightHtml = right.getInnerHTML();
+        const rightHtml = right.toHTML();
         assert.ok(rightHtml.includes('<foreignObject x="30" y="0" width="30" height="60">'));
         assert.ok(rightHtml.includes('<foreignObject x="0" y="0" width="30" height="60">'));
     });
@@ -110,7 +110,7 @@ describe('numberSlider label rendering', () => {
         slider.props.style.label.fontSize = 10;
         slider.props.style.label.fontColor = '#ff0000';
         slider.props.style.label.fontFamily = 'Courier New';
-        const html = slider.getInnerHTML();
+        const html = slider.toHTML();
 
         assert.ok(html.includes('Gain &lt;&amp;&gt;'));
         assert.ok(html.includes('font-size:10px'));

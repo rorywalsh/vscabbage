@@ -163,7 +163,7 @@ describe('extractWidgetInfoFromFile', () => {
                         "type": "button",
                     };
                 }
-                getInnerHTML() { return ""; }
+                render() { }
             }
         `);
         assert.deepStrictEqual(info, { className: 'PunchButton', widgetType: 'button' });

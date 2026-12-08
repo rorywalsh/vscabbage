@@ -78,7 +78,11 @@ describe('widget → backend controlData contract', () => {
         button.props.id = 'play';
         button.props.channels[0].id = 'play';
         button.props.channels[0].range.value = 0;
-        button.mount(widgetDiv('play'), 'performance');
+        button.props.visible = true;
+        button.props.active = true;
+        const div = widgetDiv('play');
+        button.widgetDiv = div;
+        button.mount(div, 'performance');
 
         dispatch(document.getElementById('play') as HTMLDivElement, 'pointerdown');
 
@@ -95,7 +99,11 @@ describe('widget → backend controlData contract', () => {
         checkbox.props.id = 'bypass';
         checkbox.props.channels[0].id = 'bypass';
         checkbox.props.channels[0].range.value = 0;
-        checkbox.mount(widgetDiv('bypass'), 'performance');
+        checkbox.props.visible = true;
+        checkbox.props.active = true;
+        const div = widgetDiv('bypass');
+        checkbox.widgetDiv = div;
+        checkbox.mount(div, 'performance');
 
         dispatch(document.getElementById('bypass') as HTMLDivElement, 'pointerdown');
 
@@ -113,7 +121,11 @@ describe('widget → backend controlData contract', () => {
         option.props.channels[0].id = 'mode';
         option.props.channels[0].range.value = 0;
         option.props.items = ['A', 'B', 'C'];
-        option.mount(widgetDiv('mode'), 'performance');
+        option.props.visible = true;
+        option.props.active = true;
+        const div = widgetDiv('mode');
+        option.widgetDiv = div;
+        option.mount(div, 'performance');
 
         dispatch(document.getElementById('mode') as HTMLDivElement, 'pointerdown');
 
@@ -141,6 +153,7 @@ describe('widget → backend controlData contract', () => {
         button.props.id = 'muted';
         button.props.channels[0].id = 'muted';
         button.props.channels[0].range.value = 0;
+        button.props.visible = true;
         button.props.active = false;
         button.mount(widgetDiv('muted'), 'performance');
 
@@ -154,16 +167,17 @@ describe('widget → backend controlData contract', () => {
         label.props.id = 'gainLabel';
         label.props.channels[0].id = 'gainLabel';
         label.props.style.fontSize = 14; // explicit size avoids canvas text measuring in jsdom
+        label.props.visible = true;
 
         label.props.active = false;
         assert.ok(
-            label.getInnerHTML().includes('pointer-events="none"'),
+            label.toHTML().includes('pointer-events="none"'),
             'inactive label rect should set pointer-events="none"',
         );
 
         label.props.active = true;
         assert.ok(
-            label.getInnerHTML().includes('pointer-events="all"'),
+            label.toHTML().includes('pointer-events="all"'),
             'active label rect should set pointer-events="all"',
         );
     });
