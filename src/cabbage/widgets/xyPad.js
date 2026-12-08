@@ -11,6 +11,11 @@ import { CabbageUtils, CabbageColours } from "../utils.js";
 export class XyPad {
     constructor() {
         this.props = {
+            "zIndex": 0,
+            "visible": true,
+            "active": true,
+            "persistence": { "preset": true, "session": true },
+            "type": "xyPad",
             "bounds": {
                 "top": 10,
                 "left": 10,

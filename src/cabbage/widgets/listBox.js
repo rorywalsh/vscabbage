@@ -46,6 +46,11 @@ const ROW_VERTICAL_PADDING = 8;
 export class ListBox {
     constructor() {
         this.props = {
+            "zIndex": 0,
+            "visible": true,
+            "active": true,
+            "persistence": { "preset": true, "session": true },
+            "type": "listBox",
             "bounds": {
                 "top": 0,
                 "left": 0,

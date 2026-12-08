@@ -12,6 +12,11 @@ import { getCabbageMode } from "../sharedState.js";
 export class HorizontalSlider {
   constructor() {
     this.props = {
+        "zIndex": 0,
+        "visible": true,
+        "active": true,
+        "persistence": { "preset": true, "session": true },
+        "type": "horizontalSlider",
       "bounds": {
         "top": 10,
         "left": 10,

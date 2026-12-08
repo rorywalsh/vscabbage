@@ -22,6 +22,11 @@ const LABEL_MEASURE_REFERENCE_SIZE = 100;
 export class Label {
     constructor() {
         this.props = {
+            "zIndex": 0,
+            "visible": true,
+            "active": true,
+            "persistence": { "preset": true, "session": true },
+            "type": "label",
             "bounds": {
                 "top": 0,
                 "left": 0,

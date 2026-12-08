@@ -12,6 +12,11 @@ import { Cabbage } from "../cabbage.js";
 export class GenTable {
     constructor() {
         this.props = {
+            "zIndex": 0,
+            "visible": true,
+            "active": true,
+            "persistence": { "preset": true, "session": true },
+            "type": "genTable",
             "bounds": {
                 "top": 0,
                 "left": 0,
