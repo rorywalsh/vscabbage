@@ -3,9 +3,10 @@
 # Combined changelog for the cabbage backend (develop) and the vscabbage
 # extension (main).
 #
-# Run locally, or leave it to the scheduled .github/workflows/changelog.yaml
-# workflow. Progress cursors live in .changelog-cursors (committed) so a
-# reordered or hand-edited CHANGELOG.md can never corrupt the commit ranges.
+# Run this locally when you want to commit an updated CHANGELOG.md. The release
+# job also runs it in the workspace to build release notes, but it does not
+# commit the result. Progress cursors live in .changelog-cursors (committed) so
+# a reordered or hand-edited CHANGELOG.md can never corrupt the commit ranges.
 
 REPO_URL="https://github.com/rorywalsh/cabbage"
 REPO_NAME="cabbage-minimal"

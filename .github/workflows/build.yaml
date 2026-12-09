@@ -771,8 +771,7 @@ jobs:
 
       - name: Refresh CHANGELOG.md for release notes
         # Regenerates the changelog in the workspace (not committed) so the
-        # notes below always cover everything up to release time, even if the
-        # scheduled changelog workflow hasn't run yet this week.
+        # notes below always cover everything up to release time.
         run: bash get-commits.sh
 
       - name: Download macOS Artifact
