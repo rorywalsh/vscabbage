@@ -2,16 +2,15 @@
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
 
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { CabbageUtils, CabbageColours } from "../utils.js";
 import { getCabbageMode } from "../sharedState.js";
 
 /**
  * Horizontal Range Slider class
  */
-export class HorizontalRangeSlider {
-  constructor() {
-    this.props = {
+export class HorizontalRangeSlider extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -76,6 +75,8 @@ export class HorizontalRangeSlider {
         }
       }
     };
+  constructor() {
+    super();
 
     this.parameterIndex = 0;
     this.moveListener = this.pointerMove.bind(this);

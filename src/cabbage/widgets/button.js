@@ -3,13 +3,12 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils, CabbageColours } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { handleRadioGroup } from "../radioGroup.js";
 import { getCabbageMode } from "../sharedState.js";
 
-export class Button {
-  constructor() {
-    this.props = {
+export class Button extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -74,6 +73,8 @@ export class Button {
         }
       }
     };
+  constructor() {
+    super();
 
     this.vscode = null;
     this.isMouseDown = false;

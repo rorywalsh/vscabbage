@@ -1,3 +1,4 @@
+import { CabbageWidget } from "../cabbage.js";
 // MIT License
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
@@ -7,9 +8,8 @@ import { CabbageUtils } from "../utils.js";
 /**
  * GroupBox class
  */
-export class GroupBox {
-    constructor() {
-        this.props = {
+export class GroupBox extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 0,
                 "left": 0,
@@ -39,6 +39,8 @@ export class GroupBox {
                 "align": "center"
             }
         };
+    constructor() {
+        super();
         // Wrap props with reactive proxy to unify visible/active handling
     }
 

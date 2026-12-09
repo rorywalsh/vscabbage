@@ -16,6 +16,7 @@ export let cabbageMode = 'nonDraggable';
 export let currentCsdPath = '';
 export function getCabbageMode() { return 'nonDraggable'; }
 export function setCabbageMode(m) { cabbageMode = m; }
+export function getVSCode() { return vscode; }
 export function setVSCode(v) { vscode = v; }
 export function postMessageToVSCode() {}
 `;

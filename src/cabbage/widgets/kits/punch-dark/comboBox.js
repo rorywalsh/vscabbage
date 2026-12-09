@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Punch kit — combo box.
 // Overrides the built-in `comboBox` type with a native select.
 // Dynamic `populate` directories are not supported by this kit; use `items`.
@@ -68,9 +69,8 @@ const STYLES = `
 }
 `;
 
-export class PunchComboBox {
-    constructor() {
-        this.props = {
+export class PunchComboBox extends CabbageWidget {
+    static initialProps = {
             ...baseProps("comboBox", {
                 bounds: { top: 10, left: 10, width: 160, height: 36 },
                 channels: [{
@@ -87,6 +87,8 @@ export class PunchComboBox {
                 },
             }),
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;

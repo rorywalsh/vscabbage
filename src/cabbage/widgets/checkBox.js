@@ -3,13 +3,12 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils, CabbageColours } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { handleRadioGroup } from "../radioGroup.js";
 import { getCabbageMode } from "../sharedState.js";
 
-export class Checkbox {
-  constructor() {
-    this.props = {
+export class Checkbox extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -55,6 +54,8 @@ export class Checkbox {
         "text": "On/Off"
       }
     };
+  constructor() {
+    super();
 
     this.vscode = null;
     this.parameterIndex = 0;

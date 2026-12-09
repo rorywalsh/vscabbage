@@ -6,6 +6,7 @@ import { installDom, loadWebviewModule } from './helpers/loadWebviewModule';
 
 const sharedStateStub = `
 export let vscode = null;
+export function getVSCode() { return vscode; }
 export const widgets = [];
 export let cabbageMode = 'nonDraggable';
 export let currentCsdPath = '';

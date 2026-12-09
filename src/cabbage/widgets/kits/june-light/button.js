@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // June kit — button.
 // Overrides the built-in `button` type with the June indicator-button look.
 
@@ -102,9 +103,8 @@ const STYLES = `
 }
 `;
 
-export class JuneButton {
-    constructor() {
-        this.props = {
+export class JuneButton extends CabbageWidget {
+    static initialProps = {
             ...baseProps("button", {
                 bounds: { top: 10, left: 10, width: 90, height: 80 },
                 channels: [{
@@ -121,6 +121,8 @@ export class JuneButton {
                 },
             }),
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;

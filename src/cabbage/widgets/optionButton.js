@@ -3,14 +3,13 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils, CabbageColours } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 
 /*
   * Option Button for multi-item button
   */
-export class OptionButton {
-  constructor() {
-    this.props = {
+export class OptionButton extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -36,6 +35,8 @@ export class OptionButton {
 
       "items": ["Item1", "Item2", "Item3"]
     };
+  constructor() {
+    super();
 
     this.vscode = null;
     this.isMouseDown = false;

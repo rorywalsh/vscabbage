@@ -1772,7 +1772,7 @@ export class PropertyPanel {
                 if (widget.props['type'] === 'form') {
                     widget.updateSVG();
                 } else if (typeof widget.render === 'function') {
-                    widget.render([String(path).split('.')[0]]);
+                    widget.render({ props: [String(path).split('.')[0]] });
                 } else if (typeof widget.updateTable === 'function') {
                     widget.updateTable(); // Backward compatibility
                 } else {
@@ -1841,7 +1841,7 @@ export class PropertyPanel {
                 if (widget.props['type'] === 'form') {
                     widget.updateSVG();
                 } else if (typeof widget.render === 'function') {
-                    widget.render([String(path).split('.')[0]]);
+                    widget.render({ props: [String(path).split('.')[0]] });
                 }
 
                 // Update widget styles if zIndex changed

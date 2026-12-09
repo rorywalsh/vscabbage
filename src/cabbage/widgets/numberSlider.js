@@ -3,12 +3,11 @@
 // See the LICENSE for details.
 
 import { CabbageUtils, CabbageColours } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { getCabbageMode } from "../sharedState.js";
 
-export class NumberSlider {
-    constructor() {
-        this.props = {
+export class NumberSlider extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 10,
                 "left": 10,
@@ -56,6 +55,8 @@ export class NumberSlider {
             "valuePrefix": "",
             "valuePostfix": ""
         };
+    constructor() {
+        super();
 
         this.isDragging = false;
         this.startY = 0;

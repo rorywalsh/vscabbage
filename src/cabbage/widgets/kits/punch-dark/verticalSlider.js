@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Punch kit — vertical slider.
 // Overrides the built-in `verticalSlider` type.
 
@@ -131,9 +132,8 @@ const STYLES = `
 }
 `;
 
-export class PunchVerticalSlider {
-    constructor() {
-        this.props = {
+export class PunchVerticalSlider extends CabbageWidget {
+    static initialProps = {
             ...baseProps("verticalSlider", {
                 bounds: { top: 10, left: 10, width: 70, height: 170 },
                 channels: [{
@@ -149,6 +149,8 @@ export class PunchVerticalSlider {
                 },
             }),
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;

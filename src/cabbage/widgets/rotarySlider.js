@@ -3,15 +3,14 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { getCabbageMode } from "../sharedState.js";
 
 /**
  * Rotary Slider (rslider) class
  */
-export class RotarySlider {
-  constructor() {
-    this.props = {
+export class RotarySlider extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -91,6 +90,8 @@ export class RotarySlider {
         }
       }
     };
+  constructor() {
+    super();
 
     this.imageWidth = 0;
     this.imageHeight = 0;
@@ -128,7 +129,7 @@ export class RotarySlider {
         this.imageWidth = img.width;
         this.imageHeight = img.height;
         this.isImageLoaded = true;
-        this.render([]);
+        this.render({ props: [] });
       };
 
       img.onerror = (error) => {
@@ -722,10 +723,10 @@ export class RotarySlider {
       <div style="position: absolute; left: 50%; transform: translateX(-50%); top: ${labelTop}px; font-size: ${labelFontSize}px; font-family: ${this.props.style.label.fontFamily}; color: ${this.props.style.label.fontColor}; text-align: center; white-space: nowrap; pointer-events: none; opacity: ${this.props.visible ? 1 : 0};">${this.props.label.text}</div>
     `;
   }
-  render(changedProps) {
-    if (changedProps === undefined
-      || changedProps.includes('filmStrip')
-      || changedProps.includes('currentCsdFile')) {
+  render(changes) {
+    if (changes === undefined
+      || changes.props?.includes('filmStrip')
+      || changes.props?.includes('currentCsdFile')) {
       this.loadFilmStripImage();
     }
     this.widgetDiv.innerHTML = this.toHTML();

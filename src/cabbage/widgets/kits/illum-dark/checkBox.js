@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Illum kit — checkbox.
 // Overrides the built-in `checkBox` type with a native checkbox.
 
@@ -91,9 +92,8 @@ const STYLES = `
 }
 `;
 
-export class IllumCheckbox {
-    constructor() {
-        this.props = {
+export class IllumCheckbox extends CabbageWidget {
+    static initialProps = {
             ...baseProps("checkBox", {
                 bounds: { top: 10, left: 10, width: 170, height: 30 },
                 channels: [{
@@ -109,6 +109,8 @@ export class IllumCheckbox {
                 },
             }),
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;

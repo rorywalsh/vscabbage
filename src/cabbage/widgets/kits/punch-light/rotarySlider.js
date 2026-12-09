@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Punch kit — rotary slider.
 // Overrides the built-in `rotarySlider` type; the .csd keeps "type": "rotarySlider".
 
@@ -154,9 +155,8 @@ const STYLES = `
 }
 `;
 
-export class PunchRotarySlider {
-    constructor() {
-        this.props = {
+export class PunchRotarySlider extends CabbageWidget {
+    static initialProps = {
             ...baseProps("rotarySlider", {
                 bounds: { top: 10, left: 10, width: 90, height: 140 },
                 channels: [{
@@ -173,6 +173,8 @@ export class PunchRotarySlider {
                 },
             }),
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;

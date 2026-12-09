@@ -12,9 +12,6 @@ import { handleRadioGroup } from "./radioGroup.js";
 import { PropertyPanel } from "../propertyPanel.js";
 import { stripLockedStyleProps } from "./kitStyle.js";
 
-/** Shared change marker for high-frequency channel value updates. */
-const VALUE_CHANGE = Object.freeze(['value']);
-
 /**
  * WidgetManager class handles the creation, insertion, and management of widgets.
  */
@@ -63,43 +60,63 @@ export class WidgetManager {
     /**
      * Deep merge function to merge nested objects properly.
      *
-     * When `changed` is supplied, the merge records the changed top-level prop
-     * names. Changes under `channels` also record the `'value'` marker so
-     * widgets can share the high-frequency value update path.
+     * When `changes` is supplied, the merge records changed top-level props in
+     * `changes.props` and changed channel values in `changes.values`. Arrays are
+     * compared by value, not identity, so a fresh JSON array that carries the
+     * same data is not reported as a change.
      *
      * @param {object} target - The target object to merge into.
      * @param {object} source - The source object to merge from.
-     * @param {Set<string>} [changed] - Optional collector for changed top-level keys.
+     * @param {{props: Set<string>, values: Set<string|number>}} [changes] - Optional change collector.
      * @param {string} [topKey] - Internal: top-level key being merged.
+     * @param {Array<string>} [channelNames] - Declared channel names for value reporting.
      */
-    static deepMerge(target, source, changed = null, topKey = null) {
+    static deepMerge(target, source, changes = null, topKey = null, channelNames = null) {
+        const record = (key) => {
+            if (changes) {
+                changes.props.add(key);
+            }
+        };
+
         for (const key in source) {
             if (source.hasOwnProperty(key)) {
                 const currentTop = topKey || key;
-                if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key])) {
+                const incoming = source[key];
+
+                if (Array.isArray(incoming)) {
+                    const existing = target[key];
+                    if (Array.isArray(existing) && this.deepEqual(existing, incoming)) {
+                        continue;
+                    }
+
+                    if (key === 'channels' && changes && Array.isArray(existing)) {
+                        const length = Math.max(existing.length, incoming.length);
+                        for (let i = 0; i < length; i++) {
+                            const oldValue = existing[i]?.range?.value;
+                            const newValue = incoming[i]?.range?.value;
+                            if (!Object.is(oldValue, newValue)) {
+                                changes.values.add(channelNames?.[i] ?? i);
+                            }
+                        }
+                    }
+
+                    target[key] = incoming;
+                    record(currentTop);
+                    continue;
+                }
+
+                if (incoming && typeof incoming === 'object') {
                     // If the property doesn't exist in target, create it
                     if (!target[key] || typeof target[key] !== 'object') {
                         target[key] = {};
-                        if (changed) {
-                            changed.add(currentTop);
-                            if (currentTop === 'channels') {
-                                changed.add('value');
-                            }
-                        }
+                        record(currentTop);
                     }
                     // Recursively merge nested objects
-                    this.deepMerge(target[key], source[key], changed, currentTop);
-                } else {
-                    // For primitive values, arrays, or null, do direct assignment, but skip undefined
-                    if (source[key] !== undefined && !Object.is(target[key], source[key])) {
-                        target[key] = source[key];
-                        if (changed) {
-                            changed.add(currentTop);
-                            if (currentTop === 'channels') {
-                                changed.add('value');
-                            }
-                        }
-                    }
+                    this.deepMerge(target[key], incoming, changes, currentTop, channelNames);
+                } else if (incoming !== undefined && !Object.is(target[key], incoming)) {
+                    // For primitive values or null, assign only when it actually changed.
+                    target[key] = incoming;
+                    record(currentTop);
                 }
             }
         }
@@ -114,9 +131,15 @@ export class WidgetManager {
         try {
             const WidgetClass = await widgetConstructors[type];
             const widget = new WidgetClass();
+            const ownProps = widget.props || WidgetClass.initialProps || {};
             // Fill common props, force `type`, and install the reactive proxy.
-            // Widgets only declare their own props in the constructor.
-            widget.props = CabbageUtils.createWidgetProps(widget, type, widget.props);
+            // Widgets only declare their own props in static initialProps.
+            widget.props = CabbageUtils.createWidgetProps(widget, type, ownProps);
+            if (!widget.channelNames) {
+                widget.channelNames = (WidgetClass.initialProps?.channels || widget.props.channels || [])
+                    .map((channel) => channel && channel.id)
+                    .filter(Boolean);
+            }
             return widget;
         } catch (error) {
             console.error("Unknown widget type: " + type, error);
@@ -265,7 +288,8 @@ export class WidgetManager {
         try {
             const WidgetClass = await widgetConstructors[type];
             const defaultWidget = new WidgetClass();
-            const defaultProps = CabbageUtils.createWidgetProps(defaultWidget, type, defaultWidget.props);
+            const ownDefaults = defaultWidget.props || WidgetClass.initialProps || {};
+            const defaultProps = CabbageUtils.createWidgetProps(defaultWidget, type, ownDefaults);
             // Store the raw defaults on the instance so other components (e.g. PropertyPanel)
             // can compare and strip default-valued properties when minimizing props.
             widget.rawDefaults = defaultProps;
@@ -1066,9 +1090,12 @@ export class WidgetManager {
                             }
 
                             // Redraw the widget
+                            const channelIndex = isXChannel ? 0 : 1;
                             if (typeof widget.render === 'function') {
                                 try {
-                                    widget.render(VALUE_CHANGE);
+                                    widget.render({
+                                        values: [widget.channelNames?.[channelIndex] ?? channelIndex],
+                                    });
                                 } catch (e) {
                                     console.error('Cabbage: widget.render() threw', e);
                                 }
@@ -1087,11 +1114,13 @@ export class WidgetManager {
                         const newValue = obj.value;
 
                         // For multi-channel widgets, find which channel to update
+                        let changedChannel = 0;
                         if (widget.props.channels && Array.isArray(widget.props.channels) && widget.props.channels.length > 1) {
                             // Find the channel index that matches obj.id
                             const channelIndex = widget.props.channels.findIndex(c => WidgetManager.channelsMatch(c, channelToFind));
                             if (channelIndex !== -1) {
                                 // Update the specific channel's value
+                                changedChannel = channelIndex;
                                 widget.props.channels[channelIndex].range.value = newValue;
                             } else {
                                 console.warn(`WidgetManager: Could not find channel index for ${channelToFind} in widget ${widget.props.type}`);
@@ -1106,7 +1135,9 @@ export class WidgetManager {
                         // The widget owns its inner DOM.
                         if (typeof widget.render === 'function') {
                             try {
-                                widget.render(VALUE_CHANGE);
+                                widget.render({
+                                    values: [widget.channelNames?.[changedChannel] ?? changedChannel],
+                                });
                             } catch (e) {
                                 console.error('Cabbage: widget.render() threw', e);
                             }
@@ -1129,13 +1160,19 @@ export class WidgetManager {
             // but the JS widget accumulates runtime messages in label.text — we must not wipe them.
             const preservedCsoundText = (widget.props.type === 'csoundOutput' && widget.props.label?.text)
                 ? widget.props.label.text : null;
-            const changed = new Set();
-            WidgetManager.deepMerge(widget.props, stripLockedStyleProps(data, widget.hiddenProps), changed);
+            const changes = { props: new Set(), values: new Set() };
+            WidgetManager.deepMerge(
+                widget.props,
+                stripLockedStyleProps(data, widget.hiddenProps),
+                changes,
+                null,
+                widget.channelNames,
+            );
             if (preservedCsoundText !== null && widget.props.label) {
                 widget.props.label.text = preservedCsoundText;
-                changed.add('label');
+                changes.props.add('label');
             }
-            const changedProps = changed.size > 0 ? Array.from(changed) : null;
+            const hasChanges = changes.props.size > 0 || changes.values.size > 0;
 
             widgetFound = true;
             if (widget.props.type === "form") {
@@ -1199,9 +1236,12 @@ export class WidgetManager {
                         }
                         WidgetManager.updateWidgetStyles(widgetDiv, propsForStyling);
 
-                        if (changedProps && typeof widget.render === 'function') {
+                        if (hasChanges && typeof widget.render === 'function') {
                             try {
-                                widget.render(changedProps);
+                                widget.render({
+                                    props: Array.from(changes.props),
+                                    values: Array.from(changes.values),
+                                });
                             } catch (e) {
                                 console.error('Cabbage: widget.render() threw', e);
                             }

@@ -3,12 +3,11 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils, CabbageColours } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { getCabbageMode } from "../sharedState.js";
 
-export class VerticalSlider {
-  constructor() {
-    this.props = {
+export class VerticalSlider extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -70,6 +69,8 @@ export class VerticalSlider {
         }
       }
     };
+  constructor() {
+    super();
 
     this.moveListener = this.pointerMove.bind(this);
     this.upListener = this.pointerUp.bind(this);

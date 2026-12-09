@@ -1,7 +1,7 @@
 // MIT License
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { CabbageUtils } from "../utils.js";
 
 // Auto font sizing: fit single-line text inside the widget bounds.
@@ -19,9 +19,8 @@ const LABEL_MEASURE_REFERENCE_SIZE = 100;
 /**
  * Label class
  */
-export class Label {
-    constructor() {
-        this.props = {
+export class Label extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 0,
                 "left": 0,
@@ -49,6 +48,8 @@ export class Label {
                 "text": "Default Label"
             }
         };
+    constructor() {
+        super();
         this.vscode = null;
         // Wrap props with reactive proxy to unify visible/active handling
     }

@@ -3,19 +3,14 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { keyboardMidiInput } from "../keyboardMidiInput.js";
 
 /**
  * MidiKeyboard class
  */
-export class MidiKeyboard {
-  constructor() {
-    // Generate unique ID for this instance
-    this.instanceId = Math.random().toString(36).substring(7);
-    console.log(`[Keyboard ${this.instanceId}] Constructor called - NEW INSTANCE`);
-
-    this.props = {
+export class MidiKeyboard extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 0,
         "left": 0,
@@ -49,6 +44,12 @@ export class MidiKeyboard {
       "octaves": -1,
       "baseOctave": 3
     };
+  constructor() {
+    super();
+    // Generate unique ID for this instance
+    this.instanceId = Math.random().toString(36).substring(7);
+    console.log(`[Keyboard ${this.instanceId}] Constructor called - NEW INSTANCE`);
+
 
     this.isMouseDown = false; // Track the state of the mouse button
     this.lastTarget = null; // Track the last element we processed to prevent duplicates

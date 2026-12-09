@@ -10,9 +10,7 @@ import { Cabbage } from "../cabbage.js";
   * File Button for file browsing @extends Button
   */
 export class FileButton extends Button {
-  constructor() {
-    super();
-    this.props = {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -70,6 +68,8 @@ export class FileButton extends Button {
       "openAtLastKnownLocation": true,
       "mode": "file"
     };
+  constructor() {
+    super();
 
     this.vscode = null;
     this.isMouseDown = false;
