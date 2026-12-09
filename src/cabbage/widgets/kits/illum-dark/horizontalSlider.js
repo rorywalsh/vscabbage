@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Illum kit — horizontal slider.
 // Overrides the built-in `horizontalSlider` type.
 
@@ -129,9 +130,8 @@ const STYLES = `
 }
 `;
 
-export class IllumHorizontalSlider {
-    constructor() {
-        this.props = {
+export class IllumHorizontalSlider extends CabbageWidget {
+    static initialProps = {
             ...baseProps("horizontalSlider", {
                 bounds: { top: 10, left: 10, width: 220, height: 44 },
                 channels: [{
@@ -147,6 +147,8 @@ export class IllumHorizontalSlider {
                 },
             }),
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;

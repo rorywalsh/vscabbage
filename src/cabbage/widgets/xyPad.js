@@ -2,15 +2,14 @@
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
 
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { CabbageUtils, CabbageColours } from "../utils.js";
 
 /**
  * Horizontal Range Slider class
  */
-export class XyPad {
-    constructor() {
-        this.props = {
+export class XyPad extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 10,
                 "left": 10,
@@ -54,6 +53,8 @@ export class XyPad {
             "valuePrefix": "",
             "valuePostfix": ""
         };
+    constructor() {
+        super();
 
         this.parameterIndex = 0;
         this.moveListener = this.pointerMove.bind(this);

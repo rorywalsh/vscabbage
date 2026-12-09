@@ -250,6 +250,22 @@ export class CabbageUtils {
   }
 
   /**
+   * The shared VS Code API instance, or null in plugin mode.
+   * @returns {object|null}
+   */
+  static getVsCode() {
+    return vscode;
+  }
+
+  /**
+   * True when the current webview is running inside VS Code.
+   * @returns {boolean}
+   */
+  static isVsCode() {
+    return !!vscode;
+  }
+
+  /**
    * Applies wrapper-level pointer-event gating for a widget.
    *
    * A widget's wrapper div spans its whole bounds, so it must not hit-test
@@ -937,7 +953,7 @@ export class CabbageUtils {
    * @param {number} parameterIndex - Parameter index for the widget (deprecated - backend handles routing)
    * @param {Object} vscode - VSCode API instance
    */
-  static handleMouseMove(evt, props, parameterIndex, vscode) {
+  static handleMouseMove(evt, props, parameterIndex, vs = vscode) {
     const rect = evt.currentTarget.getBoundingClientRect();
     const nx = (evt.clientX - rect.left) / rect.width;
     const ny = (evt.clientY - rect.top) / rect.height;
@@ -948,11 +964,11 @@ export class CabbageUtils {
       const dragY = CabbageUtils.getChannelByEvent(props, 'mouseDragY', 'drag');
       if (dragX) {
         const scaledValue = nx * (dragX.range.max - dragX.range.min) + dragX.range.min;
-        Cabbage.sendControlData({ channel: dragX.id, value: scaledValue, gesture: "value" }, vscode);
+        Cabbage.sendControlData({ channel: dragX.id, value: scaledValue, gesture: "value" }, vs);
       }
       if (dragY) {
         const scaledValue = ny * (dragY.range.max - dragY.range.min) + dragY.range.min;
-        Cabbage.sendControlData({ channel: dragY.id, value: scaledValue, gesture: "value" }, vscode);
+        Cabbage.sendControlData({ channel: dragY.id, value: scaledValue, gesture: "value" }, vs);
       }
     } else {
       // Mouse movement without button pressed
@@ -960,11 +976,11 @@ export class CabbageUtils {
       const moveY = CabbageUtils.getChannelByEvent(props, 'mouseMoveY', 'mouse');
       if (moveX) {
         const scaledValue = nx * (moveX.range.max - moveX.range.min) + moveX.range.min;
-        Cabbage.sendControlData({ channel: moveX.id, value: scaledValue, gesture: "complete" }, vscode);
+        Cabbage.sendControlData({ channel: moveX.id, value: scaledValue, gesture: "complete" }, vs);
       }
       if (moveY) {
         const scaledValue = ny * (moveY.range.max - moveY.range.min) + moveY.range.min;
-        Cabbage.sendControlData({ channel: moveY.id, value: scaledValue, gesture: "complete" }, vscode);
+        Cabbage.sendControlData({ channel: moveY.id, value: scaledValue, gesture: "complete" }, vs);
       }
     }
   }
@@ -999,7 +1015,7 @@ export class CabbageUtils {
    * @param {Object} vscode - VSCode API instance
    * @param {Function} onDragStart - Optional callback for when drag starts
    */
-  static handleMouseDown(evt, props, parameterIndex, vscode, onDragStart = null) {
+  static handleMouseDown(evt, props, parameterIndex, vs = vscode, onDragStart = null) {
     const button = typeof evt.button === 'number' ? evt.button : 0;
 
     // Press channel for the button that triggered this event
@@ -1009,7 +1025,7 @@ export class CabbageUtils {
       'click'
     );
     if (pressCh) {
-      Cabbage.sendControlData({ channel: pressCh.id, value: 1, gesture: "begin" }, vscode);
+      Cabbage.sendControlData({ channel: pressCh.id, value: 1, gesture: "begin" }, vs);
     }
 
     // valueChanged is a left-click interaction. Right and middle presses only
@@ -1018,14 +1034,14 @@ export class CabbageUtils {
       // Click shorthand
       const clickCh = CabbageUtils.getChannelByEvent(props, 'valueChanged', 'click');
       if (clickCh) {
-        Cabbage.sendControlData({ channel: clickCh.id, value: 1, gesture: "complete" }, vscode);
-        Cabbage.sendControlData({ channel: clickCh.id, value: 0, gesture: "complete" }, vscode);
+        Cabbage.sendControlData({ channel: clickCh.id, value: 1, gesture: "complete" }, vs);
+        Cabbage.sendControlData({ channel: clickCh.id, value: 0, gesture: "complete" }, vs);
       }
       // Value changed toggle
       const valueCh = CabbageUtils.getChannelByEvent(props, 'valueChanged', 'valueChanged');
       if (valueCh) {
         props.value = props.value === 0 ? 1 : 0;
-        Cabbage.sendControlData({ channel: valueCh.id, value: props.value, gesture: "complete" }, vscode);
+        Cabbage.sendControlData({ channel: valueCh.id, value: props.value, gesture: "complete" }, vs);
       }
     }
 
@@ -1043,7 +1059,7 @@ export class CabbageUtils {
    * @param {Object} vscode - VSCode API instance
    * @param {Function} onDragEnd - Optional callback for when drag ends
    */
-  static handleMouseUp(evt, props, parameterIndex, vscode, onDragEnd = null) {
+  static handleMouseUp(evt, props, parameterIndex, vs = vscode, onDragEnd = null) {
     const button = typeof evt.button === 'number' ? evt.button : 0;
     let relCh = CabbageUtils.getChannelByEvent(
       props,
@@ -1061,7 +1077,7 @@ export class CabbageUtils {
       );
     }
     if (relCh) {
-      Cabbage.sendControlData({ channel: relCh.id, value: 0, gesture: "end" }, vscode);
+      Cabbage.sendControlData({ channel: relCh.id, value: 0, gesture: "end" }, vs);
     }
 
     // Call optional drag end callback
@@ -1076,13 +1092,13 @@ export class CabbageUtils {
    * @param {boolean} inside - True when the pointer enters the widget bounds
    * @param {Object} vscode - VSCode API instance (null in plugin mode)
    */
-  static handleMouseInside(props, inside, vscode) {
+  static handleMouseInside(props, inside, vs = vscode) {
     const insideCh = CabbageUtils.getChannelByEvent(props, 'mouseInside', 'click');
     if (!insideCh) {
       return;
     }
     const value = inside ? insideCh.range.max : insideCh.range.min;
-    Cabbage.sendControlData({ channel: insideCh.id, value: value, gesture: "complete" }, vscode);
+    Cabbage.sendControlData({ channel: insideCh.id, value: value, gesture: "complete" }, vs);
   }
 }
 

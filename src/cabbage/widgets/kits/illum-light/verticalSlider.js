@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Illum kit — vertical slider.
 // Overrides the built-in `verticalSlider` type.
 
@@ -139,9 +140,8 @@ const STYLES = `
 }
 `;
 
-export class IllumVerticalSlider {
-    constructor() {
-        this.props = {
+export class IllumVerticalSlider extends CabbageWidget {
+    static initialProps = {
             ...baseProps("verticalSlider", {
                 bounds: { top: 10, left: 10, width: 70, height: 170 },
                 channels: [{
@@ -157,6 +157,8 @@ export class IllumVerticalSlider {
                 },
             }),
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;

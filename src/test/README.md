@@ -194,12 +194,12 @@ Webview widget → backend message contract (real widget classes loaded via the 
 - An inactive button emits no `controlData`.
 - A label's background rect sets `pointer-events="none"` when inactive and `"all"` when active.
 
-### `widgetInPlaceRendering.test.ts` — 7 tests
+### `widgetInPlaceRendering.test.ts` — 8 tests
 Widget lifecycle for render-owned DOM (canvas, Preact/React, Web Components).
 - A render-only widget inserts successfully and gets `widgetDiv` before `render()`.
 - Value-only and full `widgetJson` updates call `render()`.
-- `changedProps` reports `['value']`, top-level changes and nested style changes.
-- `channels` changes report both `'channels'` and `'value'`.
+- `changes` reports values, top-level props and nested style changes.
+- An identical channels array does not trigger a render.
 - `mount(widgetDiv, mode)` receives the wrapper, merged bounds and fixed mode.
 - `unmountAllWidgets()` unmounts each widget exactly once during a rebuild.
 
@@ -224,6 +224,11 @@ Framework-owned widget props.
 - Common defaults, forced `type` and widget overrides.
 - Reactive pointer-events proxy installation.
 - Existing reactive props objects are not double-wrapped.
+
+### `widgetBaseClass.test.ts` — 2 tests
+Optional `CabbageWidget` base class.
+- Copies `static initialProps`, records declared channel names and exposes `value()`.
+- `sendValue()` updates the channel and sends through the shared VS Code handle.
 
 ### `numberSliderLabel.test.ts` — 6 tests
 `numberSlider` static label rendering (real widget class loaded via the esbuild harness).

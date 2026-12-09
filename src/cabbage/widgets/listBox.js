@@ -3,7 +3,7 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { getCabbageMode } from "../sharedState.js";
 
 /**
@@ -43,9 +43,8 @@ const ROW_VERTICAL_PADDING = 8;
 /**
  * ListBox class
  */
-export class ListBox {
-    constructor() {
-        this.props = {
+export class ListBox extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 0,
                 "left": 0,
@@ -87,6 +86,8 @@ export class ListBox {
                 "defaultLabel": ""
             }
         };
+    constructor() {
+        super();
 
         this.vscode = null;
         this.widgetDiv = null;

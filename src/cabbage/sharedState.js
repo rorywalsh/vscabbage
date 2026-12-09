@@ -32,6 +32,10 @@ export function postMessageToVSCode(msg) {
 
 
 
+export function getVSCode() {
+    return vscode;
+}
+
 export function setVSCode(vsCodeInstance) {
     console.warn("Cabbage: Setting vscode instance");
     vscode = vsCodeInstance;

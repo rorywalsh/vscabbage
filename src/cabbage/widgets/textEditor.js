@@ -1,3 +1,4 @@
+import { CabbageWidget } from "../cabbage.js";
 // MIT License
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
@@ -7,9 +8,8 @@ import { CabbageUtils } from "../utils.js";
 /**
  * TextEditor class
  */
-export class TextEditor {
-    constructor() {
-        this.props = {
+export class TextEditor extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 0,
                 "left": 0,
@@ -36,6 +36,8 @@ export class TextEditor {
                 "text": ""
             }
         };
+    constructor() {
+        super();
         this.vscode = null;
     }
 

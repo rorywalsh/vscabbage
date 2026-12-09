@@ -11,7 +11,7 @@ class InPlaceWidget {
     widgetDiv: HTMLElement | null = null;
     renderCount = 0;
     unmountCalls = 0;
-    lastChangedProps: string[] | undefined | null = null;
+    lastChanges: any = null;
 
     constructor() {
         this.props = {
@@ -31,11 +31,11 @@ class InPlaceWidget {
         };
     }
 
-    render(changedProps?: string[]) {
+    render(changes?: any) {
         if (!this.widgetDiv) {
             throw new Error('this.widgetDiv must be assigned before render()');
         }
-        this.lastChangedProps = changedProps;
+        this.lastChanges = changes;
         this.renderCount += 1;
         const value = this.props.channels[0].range.value;
         this.widgetDiv.textContent = `render:${value}`;
@@ -79,6 +79,7 @@ export let cabbageMode = 'draggable';
 export let currentCsdPath = '';
 export function getCabbageMode() { return cabbageMode; }
 export function setCabbageMode(mode) { cabbageMode = mode; }
+export function getVSCode() { return vscode; }
 export function setVSCode(v) { vscode = v; }
 export function postMessageToVSCode() {}
 `;
@@ -153,7 +154,7 @@ describe('widget in-place rendering lifecycle', () => {
         const widget = (div as any).cabbageInstance;
         assert.strictEqual(widget.widgetDiv, div, 'widgetDiv should be assigned before render');
         assert.strictEqual(widget.renderCount, 1, 'render should render during insertion');
-        assert.strictEqual(widget.lastChangedProps, undefined, 'initial render should be a full render');
+        assert.strictEqual(widget.lastChanges, undefined, 'initial render should be a full render');
         assert.strictEqual(div.textContent, 'render:0');
     });
 
@@ -167,7 +168,7 @@ describe('widget in-place rendering lifecycle', () => {
         await WidgetManager.updateWidget({ id: 'dom1', value: 0.75 });
 
         assert.strictEqual(widget.renderCount, rendersAfterInsert + 1);
-        assert.deepStrictEqual(widget.lastChangedProps, ['value']);
+        assert.deepStrictEqual(widget.lastChanges, { values: ['dom1'] });
         assert.strictEqual(div.textContent, 'render:0.75');
     });
 
@@ -187,7 +188,7 @@ describe('widget in-place rendering lifecycle', () => {
         });
 
         assert.strictEqual(widget.renderCount, rendersAfterInsert + 1);
-        assert.ok(widget.lastChangedProps?.includes('bounds'));
+        assert.ok(widget.lastChanges?.props?.includes('bounds'));
         assert.strictEqual(div.style.width, '140px');
         assert.strictEqual(div.style.height, '70px');
     });
@@ -196,7 +197,7 @@ describe('widget in-place rendering lifecycle', () => {
         await WidgetManager.insertWidget('inPlaceWidget', widgetProps('inPlaceWidget'), '');
         const div = document.getElementById('dom1') as HTMLElement;
         const widget = (div as any).cabbageInstance;
-        widget.lastChangedProps = null;
+        widget.lastChanges = null;
 
         await WidgetManager.updateWidget({
             id: 'dom1',
@@ -209,8 +210,28 @@ describe('widget in-place rendering lifecycle', () => {
             }),
         });
 
-        assert.ok(widget.lastChangedProps?.includes('channels'));
-        assert.ok(widget.lastChangedProps?.includes('value'));
+        assert.ok(widget.lastChanges?.props?.includes('channels'));
+        assert.deepStrictEqual(widget.lastChanges?.values, ['dom1']);
+    });
+
+    it('does not report an identical channels array as changed', async () => {
+        await WidgetManager.insertWidget('inPlaceWidget', widgetProps('inPlaceWidget'), '');
+        const div = document.getElementById('dom1') as HTMLElement;
+        const widget = (div as any).cabbageInstance;
+        const rendersAfterInsert = widget.renderCount;
+
+        await WidgetManager.updateWidget({
+            id: 'dom1',
+            widgetJson: JSON.stringify({
+                channels: [{
+                    id: 'dom1',
+                    event: 'valueChanged',
+                    range: { min: 0, max: 1, value: 0, defaultValue: 0, increment: 0.001, skew: 1 },
+                }],
+            }),
+        });
+
+        assert.strictEqual(widget.renderCount, rendersAfterInsert, 'identical channel data must not trigger render');
     });
 
     it('reports nested style changes as a top-level style change', async () => {
@@ -223,7 +244,7 @@ describe('widget in-place rendering lifecycle', () => {
             widgetJson: JSON.stringify({ style: { opacity: 0.25 } }),
         });
 
-        assert.deepStrictEqual(widget.lastChangedProps, ['style']);
+        assert.deepStrictEqual(widget.lastChanges, { props: ['style'], values: [] });
     });
 
     it('unmounts every widget once during a rebuild', async () => {

@@ -4,14 +4,13 @@
 
 
 import { CabbageUtils } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 
 /**
  * CsoundOutput class
  */
-export class GenTable {
-    constructor() {
-        this.props = {
+export class GenTable extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 0,
                 "left": 0,
@@ -51,6 +50,8 @@ export class GenTable {
             "fill": 1,
             "selectableRegions": false
         };
+    constructor() {
+        super();
 
         this.hiddenProps = ['samples'];
 

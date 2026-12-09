@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Punch kit — button.
 // Overrides the built-in `button` type with the Punch indicator-button look.
 
@@ -112,9 +113,8 @@ const STYLES = `
 }
 `;
 
-export class PunchButton {
-    constructor() {
-        this.props = {
+export class PunchButton extends CabbageWidget {
+    static initialProps = {
             ...baseProps("button", {
                 bounds: { top: 10, left: 10, width: 90, height: 80 },
                 channels: [{
@@ -131,6 +131,8 @@ export class PunchButton {
                 },
             }),
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;

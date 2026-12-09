@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Vintage kit — button.
 // Overrides the built-in `button` type with the Vintage indicator-button look.
 
@@ -119,9 +120,8 @@ const STYLES = `
 }
 `;
 
-export class VintageButton {
-    constructor() {
-        this.props = {
+export class VintageButton extends CabbageWidget {
+    static initialProps = {
             ...baseProps("button", {
                 bounds: { top: 10, left: 10, width: 90, height: 80 },
                 channels: [{
@@ -138,6 +138,8 @@ export class VintageButton {
                 },
             }),
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;

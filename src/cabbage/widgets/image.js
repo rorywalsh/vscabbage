@@ -2,15 +2,14 @@
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
 
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { CabbageUtils, CabbageColours } from "../utils.js";
 import { getCabbageMode } from "../sharedState.js";
 /**
  * Label class
  */
-export class Image {
-    constructor() {
-        this.props = {
+export class Image extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 0,
                 "left": 0,
@@ -56,6 +55,8 @@ export class Image {
             "parameterIndex": -1,
             "children": []
         };
+    constructor() {
+        super();
 
         this.vscode = null;
         // Wrap props with reactive proxy to unify visible/active handling

@@ -3,11 +3,10 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils, CabbageColours } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 
-export class ComboBox {
-    constructor() {
-        this.props = {
+export class ComboBox extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 10,
                 "left": 10,
@@ -50,6 +49,8 @@ export class ComboBox {
                 "defaultLabel": ""
             }
         };
+    constructor() {
+        super();
 
         this.isMouseInside = false;
         this.isOpen = false;

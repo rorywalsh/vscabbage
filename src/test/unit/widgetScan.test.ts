@@ -31,7 +31,7 @@ async function writeWidget(
         : `        "type": "${widgetType}",\n`;
     const content = `export class ${className} {\n`
         + `    constructor() {\n`
-        + `        this.props = {\n`
+        + `        static initialProps = {\n`
         + `            "bounds": { "top": 0, "left": 0, "width": 100, "height": 30 },\n`
         + typeLine
         + `            "id": "${className}",\n`
@@ -58,7 +58,7 @@ describe('extractWidgetInfoFromFile', () => {
         const info = extractWidgetInfoFromFile(`
             export class MyKnob {
                 constructor() {
-                    this.props = {
+                    static initialProps = {
                         "bounds": { "top": 0, "left": 0, "width": 100, "height": 30 },
                         "type": "myKnob",
                         "id": "myKnob"
@@ -73,7 +73,7 @@ describe('extractWidgetInfoFromFile', () => {
         const info = extractWidgetInfoFromFile(`
             export class FancyDial {
                 constructor() {
-                    this.props = {
+                    static initialProps = {
                         "bounds": { "top": 0, "left": 0, "width": 100, "height": 30 }
                     };
                 }
@@ -88,7 +88,7 @@ describe('extractWidgetInfoFromFile', () => {
             export class ThemedButton extends Button {
                 constructor() {
                     super();
-                    this.props = CabbageUtils.createReactiveProps(this, deepMerge({}, PRESET));
+                    static initialProps = CabbageUtils.createReactiveProps(this, deepMerge({}, PRESET));
                 }
             }
         `);
@@ -101,7 +101,7 @@ describe('extractWidgetInfoFromFile', () => {
                 static widgetType = "rotarySlider";
                 constructor() {
                     super();
-                    this.props = CabbageUtils.createReactiveProps(this, {});
+                    static initialProps = CabbageUtils.createReactiveProps(this, {});
                 }
             }
         `);
@@ -112,7 +112,7 @@ describe('extractWidgetInfoFromFile', () => {
         const info = extractWidgetInfoFromFile(`
             export class ComboBox {
                 constructor() {
-                    this.props = {
+                    static initialProps = {
                         "bounds": { "top": 0, "left": 0, "width": 100, "height": 30 },
                         "channels": [
                             { "id": "comboBox", "event": "valueChanged", "type": "number" }
@@ -129,7 +129,7 @@ describe('extractWidgetInfoFromFile', () => {
         const info = extractWidgetInfoFromFile(`
             export class MyKnob {
                 constructor() {
-                    this.props = {
+                    static initialProps = {
                         "type": "myKnob",
                         "channels": [{ "type": "number" }]
                     };
@@ -143,7 +143,7 @@ describe('extractWidgetInfoFromFile', () => {
         const info = extractWidgetInfoFromFile(`
             export class MyKnob {
                 constructor() {
-                    this.props = {
+                    static initialProps = {
                         // "type": "notTheType",
                         "bounds": {},
                         "type": "myKnob"
@@ -158,7 +158,7 @@ describe('extractWidgetInfoFromFile', () => {
         const info = extractWidgetInfoFromFile(`
             export class PunchButton {
                 constructor() {
-                    this.props = {
+                    static initialProps = {
                         ...baseProps("button", { bounds: {}, channels: [] }),
                         "type": "button",
                     };
@@ -188,7 +188,7 @@ describe('extractWidgetInfoFromFile', () => {
         const info = extractWidgetInfoFromFile(`
             export class NotAWidget {
                 constructor() {
-                    this.props = { "foo": 1 };
+                    static initialProps = { "foo": 1 };
                 }
             }
         `);

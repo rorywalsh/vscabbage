@@ -10,9 +10,7 @@ import { Cabbage } from "../cabbage.js";
   * Info Button for opening URLs or files @extends Button
   */
 export class InfoButton extends Button {
-    constructor() {
-        super();
-        this.props = {
+    static initialProps = {
             "bounds": {
                 "top": 10,
                 "left": 10,
@@ -63,6 +61,8 @@ export class InfoButton extends Button {
             "file": "",
             "url": ""
         };
+    constructor() {
+        super();
 
         this.vscode = null;
         this.isMouseDown = false;

@@ -1,3 +1,4 @@
+import { CabbageWidget } from "../cabbage.js";
 // MIT License
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
@@ -8,9 +9,8 @@ import { getCabbageMode, vscode as sharedVscode } from "../sharedState.js";
 /**
  * Form class
  */
-export class Form {
-  constructor() {
-    this.props = {
+export class Form extends CabbageWidget {
+  static initialProps = {
       "size": {
         "width": 600,
         "height": 300
@@ -34,6 +34,8 @@ export class Form {
       "id": "MainForm",
       "caption": ""
     };
+  constructor() {
+    super();
     this.props.channels[0].id = this.props.id;
 
     this.vscode = null;
