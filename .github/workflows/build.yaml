@@ -384,11 +384,14 @@ jobs:
           if [ -z "$app" ]; then echo "::error::CabbageApp not found in extracted bundle"; exit 1; fi
           cp "$app" ./src/CabbageBinaries/CabbageApp
           chmod -R +x ./src/CabbageBinaries/CabbageApp
+          manifest=$(find "${{ runner.temp }}/cabbage-bundle-extracted" -type f -name opcodes.json | head -n 1)
+          if [ -z "$manifest" ]; then echo "::error::opcodes.json not found in extracted bundle"; exit 1; fi
+          cp "$manifest" ./src/CabbageBinaries/opcodes.json
 
       - name: Verify extracted binaries
         run: |
           missing=0
-          for binary in CabbagePluginEffect.vst3 CabbagePluginSynth.vst3 CabbagePluginEffect.clap CabbagePluginSynth.clap CabbagePluginEffectARA.vst3 CabbagePluginSynthARA.vst3 CabbagePluginEffectAUv2.component CabbagePluginSynthAUv2.component CabbagePluginMidiFxAUv2.component CabbageApp; do
+          for binary in CabbagePluginEffect.vst3 CabbagePluginSynth.vst3 CabbagePluginEffect.clap CabbagePluginSynth.clap CabbagePluginEffectARA.vst3 CabbagePluginSynthARA.vst3 CabbagePluginEffectAUv2.component CabbagePluginSynthAUv2.component CabbagePluginMidiFxAUv2.component CabbageApp opcodes.json; do
             if [ ! -e "./src/CabbageBinaries/$binary" ]; then
               echo "::error::Missing extracted backend binary: $binary"
               missing=1
@@ -488,6 +491,9 @@ jobs:
           $app = Get-ChildItem "${{ runner.temp }}/cabbage-bundle-extracted" -Recurse -Filter CabbageApp.exe | Select-Object -First 1
           if (-not $app) { Write-Error "CabbageApp.exe not found in extracted bundle"; exit 1 }
           Copy-Item -Path $app.FullName -Destination ./src/CabbageBinaries/CabbageApp.exe -Force
+          $manifest = Get-ChildItem "${{ runner.temp }}/cabbage-bundle-extracted" -Recurse -Filter opcodes.json | Select-Object -First 1
+          if (-not $manifest) { Write-Error "opcodes.json not found in extracted bundle"; exit 1 }
+          Copy-Item -Path $manifest.FullName -Destination ./src/CabbageBinaries/opcodes.json -Force
 
       - name: Verify extracted binaries
         shell: pwsh
@@ -499,7 +505,8 @@ jobs:
             'CabbagePluginSynth.clap',
             'CabbagePluginEffectARA.vst3',
             'CabbagePluginSynthARA.vst3',
-            'CabbageApp.exe'
+            'CabbageApp.exe',
+            'opcodes.json'
           )
           foreach ($name in $required) {
             if (-not (Test-Path (Join-Path './src/CabbageBinaries' $name))) {
@@ -578,6 +585,9 @@ jobs:
           $app = Get-ChildItem "${{ runner.temp }}/cabbage-bundle-extracted" -Recurse -Filter CabbageApp.exe | Select-Object -First 1
           if (-not $app) { Write-Error "CabbageApp.exe not found in extracted bundle"; exit 1 }
           Copy-Item -Path $app.FullName -Destination ./src/CabbageBinaries/CabbageApp.exe -Force
+          $manifest = Get-ChildItem "${{ runner.temp }}/cabbage-bundle-extracted" -Recurse -Filter opcodes.json | Select-Object -First 1
+          if (-not $manifest) { Write-Error "opcodes.json not found in extracted bundle"; exit 1 }
+          Copy-Item -Path $manifest.FullName -Destination ./src/CabbageBinaries/opcodes.json -Force
 
       - name: Verify extracted binaries
         shell: pwsh
@@ -589,7 +599,8 @@ jobs:
             'CabbagePluginSynth.clap',
             'CabbagePluginEffectARA.vst3',
             'CabbagePluginSynthARA.vst3',
-            'CabbageApp.exe'
+            'CabbageApp.exe',
+            'opcodes.json'
           )
           foreach ($name in $required) {
             if (-not (Test-Path (Join-Path './src/CabbageBinaries' $name))) {
@@ -662,11 +673,14 @@ jobs:
           if [ -z "$app" ]; then echo "::error::CabbageApp not found in extracted bundle"; exit 1; fi
           cp "$app" ./src/CabbageBinaries/CabbageApp
           chmod +x ./src/CabbageBinaries/CabbageApp
+          manifest=$(find "${{ runner.temp }}/cabbage-bundle-extracted" -type f -name opcodes.json | head -n 1)
+          if [ -z "$manifest" ]; then echo "::error::opcodes.json not found in extracted bundle"; exit 1; fi
+          cp "$manifest" ./src/CabbageBinaries/opcodes.json
 
       - name: Verify extracted binaries
         run: |
           missing=0
-          for binary in CabbagePluginEffect.vst3 CabbagePluginSynth.vst3 CabbagePluginEffect.clap CabbagePluginSynth.clap CabbageApp; do
+          for binary in CabbagePluginEffect.vst3 CabbagePluginSynth.vst3 CabbagePluginEffect.clap CabbagePluginSynth.clap CabbageApp opcodes.json; do
             if [ ! -e "./src/CabbageBinaries/$binary" ]; then
               echo "::error::Missing extracted backend binary: $binary"
               missing=1
