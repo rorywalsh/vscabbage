@@ -111,7 +111,10 @@ jobs:
   # release platform explicitly.
   test_unit_macos:
     name: Unit tests (macOS)
-    runs-on: macos-latest
+    # The arm64 macos-latest pool is capacity-constrained and queued jobs are
+    # cancelled after ~15 minutes without a runner. These tests are Node-only,
+    # so run them on the Intel macOS pool instead.
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -340,7 +343,9 @@ jobs:
 
   build_macos:
     needs: [generate_tag, resolve_backend]
-    runs-on: macos-latest
+    # Packaging the darwin-arm64 VSIX does not require an arm64 runner. Use the
+    # Intel macOS pool so a release is not blocked by arm64 runner capacity.
+    runs-on: macos-15-intel
     # Packaging is gated by resolve_backend (main pushes, or [package] in the
     # pushed commit message / PR head commit message).
     if: needs.resolve_backend.outputs.should_package == 'true'
