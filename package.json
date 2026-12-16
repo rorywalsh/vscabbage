@@ -415,43 +415,43 @@
         "command": "cabbage.exportProVST3Effect",
         "title": "Export as VST3 Effect (Pro)",
         "category": "Cabbage",
-        "enablement": "cabbage.proEnabled && cabbage.proPluginsEnabled"
+        "enablement": "cabbage.proEnabled"
       },
       {
         "command": "cabbage.exportProVST3Synth",
         "title": "Export as VST3 Synth (Pro)",
         "category": "Cabbage",
-        "enablement": "cabbage.proEnabled && cabbage.proPluginsEnabled"
+        "enablement": "cabbage.proEnabled"
       },
       {
         "command": "cabbage.exportProCLAPEffect",
         "title": "Export as CLAP Effect (Pro)",
         "category": "Cabbage",
-        "enablement": "cabbage.proEnabled && cabbage.proPluginsEnabled"
+        "enablement": "cabbage.proEnabled"
       },
       {
         "command": "cabbage.exportProCLAPSynth",
         "title": "Export as CLAP Synth (Pro)",
         "category": "Cabbage",
-        "enablement": "cabbage.proEnabled && cabbage.proPluginsEnabled"
+        "enablement": "cabbage.proEnabled"
       },
       {
         "command": "cabbage.exportProAUEffect",
         "title": "Export as AUv2 Effect (Pro)",
         "category": "Cabbage",
-        "enablement": "cabbage.proEnabled && cabbage.proPluginsEnabled"
+        "enablement": "cabbage.proEnabled"
       },
       {
         "command": "cabbage.exportProAUSynth",
         "title": "Export as AUv2 Synth (Pro)",
         "category": "Cabbage",
-        "enablement": "cabbage.proEnabled && cabbage.proPluginsEnabled"
+        "enablement": "cabbage.proEnabled"
       },
       {
         "command": "cabbage.exportProAUMidiFx",
         "title": "Export as AUv2 MidiFx (Pro)",
         "category": "Cabbage",
-        "enablement": "cabbage.proEnabled && cabbage.proPluginsEnabled"
+        "enablement": "cabbage.proEnabled"
       },
       {
         "command": "cabbage.expandCabbageJSON",
