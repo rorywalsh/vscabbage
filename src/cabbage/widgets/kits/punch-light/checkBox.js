@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Punch kit — checkbox.
 // Overrides the built-in `checkBox` type with a native checkbox.
 
@@ -83,9 +84,8 @@ const STYLES = `
 }
 `;
 
-export class PunchCheckbox {
-    constructor() {
-        this.props = {
+export class PunchCheckbox extends CabbageWidget {
+    static initialProps = {
             ...baseProps("checkBox", {
                 bounds: { top: 10, left: 10, width: 170, height: 30 },
                 channels: [{
@@ -100,8 +100,9 @@ export class PunchCheckbox {
                     color: toggleColors(),
                 },
             }),
-            "type": "checkBox",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -114,10 +115,9 @@ export class PunchCheckbox {
             'style.on', 'style.off', 'style.hover', 'style.active',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("punch-checkbox-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -136,6 +136,9 @@ export class PunchCheckbox {
                 <span class="punch-box" aria-hidden="true"></span>
                 ${label}
             </label>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

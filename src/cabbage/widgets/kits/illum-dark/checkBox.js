@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Illum kit — checkbox.
 // Overrides the built-in `checkBox` type with a native checkbox.
 
@@ -91,9 +92,8 @@ const STYLES = `
 }
 `;
 
-export class IllumCheckbox {
-    constructor() {
-        this.props = {
+export class IllumCheckbox extends CabbageWidget {
+    static initialProps = {
             ...baseProps("checkBox", {
                 bounds: { top: 10, left: 10, width: 170, height: 30 },
                 channels: [{
@@ -108,8 +108,9 @@ export class IllumCheckbox {
                     color: toggleColors(),
                 },
             }),
-            "type": "checkBox",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -122,10 +123,9 @@ export class IllumCheckbox {
             'style.on', 'style.off', 'style.hover', 'style.active',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("illum-checkbox-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -144,6 +144,9 @@ export class IllumCheckbox {
                 <span class="illum-box" aria-hidden="true"></span>
                 ${label}
             </label>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

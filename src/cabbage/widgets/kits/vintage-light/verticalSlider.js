@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Vintage kit — vertical slider.
 // Overrides the built-in `verticalSlider` type.
 
@@ -158,9 +159,8 @@ const STYLES = `
 }
 `;
 
-export class VintageVerticalSlider {
-    constructor() {
-        this.props = {
+export class VintageVerticalSlider extends CabbageWidget {
+    static initialProps = {
             ...baseProps("verticalSlider", {
                 bounds: { top: 10, left: 10, width: 70, height: 170 },
                 channels: [{
@@ -175,8 +175,9 @@ export class VintageVerticalSlider {
                     color: sliderColors(),
                 },
             }),
-            "type": "verticalSlider",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -189,10 +190,9 @@ export class VintageVerticalSlider {
             'style.borderRadius', 'style.borderWidth', 'style.borderColor',
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign', 'style.backgroundColor',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("vintage-vslider-styles", STYLES);
 
         const range = getRange(this.props);
@@ -221,6 +221,9 @@ export class VintageVerticalSlider {
                 ${label}
                 ${valueText}
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // June kit — horizontal slider.
 // Overrides the built-in `horizontalSlider` type.
 
@@ -112,9 +113,8 @@ const STYLES = `
 }
 `;
 
-export class JuneHorizontalSlider {
-    constructor() {
-        this.props = {
+export class JuneHorizontalSlider extends CabbageWidget {
+    static initialProps = {
             ...baseProps("horizontalSlider", {
                 bounds: { top: 10, left: 10, width: 220, height: 44 },
                 channels: [{
@@ -129,8 +129,9 @@ export class JuneHorizontalSlider {
                     color: sliderColors(),
                 },
             }),
-            "type": "horizontalSlider",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -143,10 +144,9 @@ export class JuneHorizontalSlider {
             'style.borderRadius', 'style.borderWidth', 'style.borderColor',
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign', 'style.backgroundColor',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("june-hslider-styles", STYLES);
 
         const range = getRange(this.props);
@@ -177,6 +177,9 @@ export class JuneHorizontalSlider {
                 </div>
                 ${valueText}
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

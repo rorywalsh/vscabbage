@@ -58,7 +58,7 @@ export function ensureStyles(id, css) {
 
 /**
  * Re-renders a widget while keeping keyboard focus on its interactive
- * element. `getInnerHTML()` replaces the focused node, so without this a
+ * element. `render()` replaces the focused node, so without this a
  * slider loses focus after a single arrow-key press.
  */
 export function updateInnerHTMLPreservingFocus(widget, selector = '[role="slider"]') {
@@ -68,7 +68,7 @@ export function updateInnerHTMLPreservingFocus(widget, selector = '[role="slider
     const shouldRestore = !!(widget.props?.active !== false
         && activeElement && container && container.contains(activeElement));
 
-    CabbageUtils.updateInnerHTML(widget.props, widget);
+    widget.render();
 
     if (shouldRestore) {
         const next = container.querySelector(selector);
@@ -101,12 +101,7 @@ export function baseProps(type, overrides = {}) {
             range: { defaultValue: 0, increment: 0.001, max: 1, min: 0, skew: 1 },
         }],
         value: null,
-        zIndex: 0,
-        visible: true,
-        active: true,
         automatable: true,
-        type,
-        persistence: { preset: true, session: true },
         label: { text: "" },
         valueText: { visible: true, width: "auto", prefix: "", postfix: "" },
         style: { opacity: 1 },

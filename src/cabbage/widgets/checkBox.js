@@ -3,13 +3,12 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils, CabbageColours } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { handleRadioGroup } from "../radioGroup.js";
 import { getCabbageMode } from "../sharedState.js";
 
-export class Checkbox {
-  constructor() {
-    this.props = {
+export class Checkbox extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -25,17 +24,9 @@ export class Checkbox {
         }
       ],
       "value": null,
-      "zIndex": 0,
-      "visible": true,
-      "active": true,
       "automatable": true,
       "radioGroup": -1,
-      "type": "checkBox",
 
-      "persistence": {
-        "preset": true,
-        "session": true
-      },
 
       "style": {
         "opacity": 1,
@@ -63,11 +54,12 @@ export class Checkbox {
         "text": "On/Off"
       }
     };
+  constructor() {
+    super();
 
     this.vscode = null;
     this.parameterIndex = 0;
     // Wrap props with reactive proxy to unify visible/active handling
-    this.props = CabbageUtils.createReactiveProps(this, this.props);
   }
 
   toggle() {
@@ -96,7 +88,7 @@ export class Checkbox {
       this.props.channels[0].range.value = (currentValue === range.max) ? range.min : range.max;
     }
 
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
     Cabbage.sendControlData({ channel: CabbageUtils.getChannelId(this.props), value: this.props.channels[0].range.value }, this.vscode);
 
   }
@@ -113,7 +105,7 @@ export class Checkbox {
     widgetDiv.addEventListener("pointerdown", this.pointerDown.bind(this));
     widgetDiv.VerticalSliderInstance = this;
   }
-  getInnerHTML() {
+  toHTML() {
     // Use defaultValue for visual state when value is null
     const range = CabbageUtils.getChannelRange(this.props, 0, 'click');
     const currentValue = range.value !== null ? range.value : range.defaultValue;
@@ -144,5 +136,8 @@ export class Checkbox {
         <text x="${textX}" y="${this.props.bounds.height / 2}" font-family="${this.props.style.fontFamily}" font-size="${fontSize}" fill="${textColor}" text-anchor="${adjustedTextAnchor}" alignment-baseline="middle">${this.props.label.text}</text>
       </svg>
     `;
+  }
+  render() {
+    this.widgetDiv.innerHTML = this.toHTML();
   }
 }

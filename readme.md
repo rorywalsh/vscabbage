@@ -3,7 +3,7 @@
 
 **Build, edit, and preview Cabbage audio instruments directly in Visual Studio Code.**
 
-vscabbage is a fast, modern extension for Cabbage 3 and Csound users, providing instant syntax highlighting, real-time UI previews, and powerful editing tools for instrument development—all inside VS Code. Whether you're a sound designer, musician, or developer, vscabbage streamlines your workflow so you can focus on creativity, not configuration.
+vscabbage is a fast, modern extension for Cabbage 3 and Csound users, providing real-time UI previews and powerful editing tools for instrument development—all inside VS Code. Whether you're a sound designer, musician, or developer, vscabbage streamlines your workflow so you can focus on creativity, not configuration. Note that Csound syntax highlighting is not provided by this extension; install the [Csound VS Code plugin](https://github.com/csound/csound-vscode-plugin) for that.
 
 Documentation for Cabbage 3 is available [here].(https://cabbageaudio.com/docs/)
  
@@ -17,13 +17,13 @@ Documentation for Cabbage 3 is available [here].(https://cabbageaudio.com/docs/)
 
 Cabbage is a powerful and flexible software framework designed for prototyping and developing audio instruments using the Csound audio synthesis language. It offers an integrated workflow tailored for sound designers, musicians, composers, and developers who want to build custom synthesizers, audio effects, and interactive sound tools. With its seamless blend of coding, audio processing, and interface design, Cabbage enables rapid experimentation while maintaining professional-grade results.
 
-Instrument development is streamlined through a dedicated Cabbage extension for Visual Studio Code. This extension enhances the development experience with features such as syntax highlighting, intelligent code assistance, real-time previews, and a set of tools built specifically to support the Cabbage/Csound workflow. These capabilities allow users to iterate quickly and efficiently without leaving the editor.
+Instrument development is streamlined through a dedicated Cabbage extension for Visual Studio Code. This extension enhances the development experience with features such as real-time previews, a graphical UI editor, and a set of tools built specifically to support the Cabbage/Csound workflow. These capabilities allow users to iterate quickly and efficiently without leaving the editor.
 
 Beyond audio processing, Cabbage includes a built-in graphical UI editor that lets users design and customize instrument frontends directly within VS Code. This integrated editor makes it easy to create visually polished, interactive interfaces—complete with sliders, buttons, meters, and more—without relying on external design tools. When an instrument is ready, Cabbage can export it as a fully functional audio plugin in VST3 or AU formats, enabling smooth integration into digital audio workstations across multiple platforms.
 
 This repository contains the source code for the Cabbage Visual Studio Code extension. The extension serves as a bridge between VS Code and the Cabbage plugin-development framework for Csound, providing all the tools necessary to create, edit, preview, and test Cabbage instruments directly inside the editor. More info can be found [here](https://cabbageaudio.com/docs/)
 
-> This extension is best used in tandem with with the Csound vscode plugin extension which is available in the [VS Code marketplace](https://marketplace.visualstudio.com/items?itemName=kunstmusik.csound-vscode-plugin).
+> This extension is best used in tandem with the [Csound VS Code plugin](https://github.com/csound/csound-vscode-plugin), which provides Csound syntax highlighting and language support. It is available in the [VS Code marketplace](https://marketplace.visualstudio.com/items?itemName=kunstmusik.csound-vscode-plugin).
 
 ---
 

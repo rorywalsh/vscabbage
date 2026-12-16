@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // June kit — checkbox.
 // Overrides the built-in `checkBox` type with a native checkbox.
 
@@ -93,9 +94,8 @@ const STYLES = `
 }
 `;
 
-export class JuneCheckbox {
-    constructor() {
-        this.props = {
+export class JuneCheckbox extends CabbageWidget {
+    static initialProps = {
             ...baseProps("checkBox", {
                 bounds: { top: 10, left: 10, width: 170, height: 30 },
                 channels: [{
@@ -110,8 +110,9 @@ export class JuneCheckbox {
                     color: toggleColors(),
                 },
             }),
-            "type": "checkBox",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -124,10 +125,9 @@ export class JuneCheckbox {
             'style.on', 'style.off', 'style.hover', 'style.active',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("june-checkbox-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -146,6 +146,9 @@ export class JuneCheckbox {
                 <span class="june-box" aria-hidden="true"></span>
                 ${label}
             </label>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

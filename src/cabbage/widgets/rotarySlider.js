@@ -3,15 +3,14 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { getCabbageMode } from "../sharedState.js";
 
 /**
  * Rotary Slider (rslider) class
  */
-export class RotarySlider {
-  constructor() {
-    this.props = {
+export class RotarySlider extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -25,19 +24,11 @@ export class RotarySlider {
         }
       ],
       "value": null,
-      "zIndex": 0,
-      "type": "rotarySlider",
       "velocity": 0,
       "popup": false,
-      "visible": true,
-      "active": true,
       "automatable": true,
       "knobScale": 1,
 
-      "persistence": {
-        "preset": true,
-        "session": true
-      },
 
       "label": {
         "text": "",
@@ -99,6 +90,8 @@ export class RotarySlider {
         }
       }
     };
+  constructor() {
+    super();
 
     this.imageWidth = 0;
     this.imageHeight = 0;
@@ -114,28 +107,6 @@ export class RotarySlider {
     this.parameterIndex = 0;
     this.widgetDiv = null;
     this.hiddenProps = ['linearValue', 'knobScale']; // Hide internals / conversion-only tuning
-
-    // Use centralized reactive props helper to manage visible/active toggling and cleanup
-    this.props = CabbageUtils.createReactiveProps(this, this.props, {
-      onPropertyChange: this.onPropertyChange
-    });
-
-  }
-
-  onPropertyChange(change) {
-    let { path, key, value, oldValue } = change || {};
-    let newValue = value;
-    if (typeof oldValue === 'object') {
-      try { oldValue = JSON.stringify(oldValue); } catch (e) { oldValue = String(oldValue); }
-      try { newValue = JSON.stringify(newValue); } catch (e) { newValue = String(newValue); }
-    }
-
-    // console.error(`Path ${path}, key ${key}, changed from ${oldValue} to ${newValue}`);
-    if ((path && path.includes('filmStrip')) || (path && path.includes('currentCsdFile')) || (key && key.includes('currentCsdFile'))) {
-      console.log(`Changed ${key} from ${oldValue} to ${newValue}`);
-      this.loadFilmStripImage();
-    }
-    // Handle the change, e.g., update UI, trigger events, etc.
   }
 
   /**
@@ -158,7 +129,7 @@ export class RotarySlider {
         this.imageWidth = img.width;
         this.imageHeight = img.height;
         this.isImageLoaded = true;
-        CabbageUtils.updateInnerHTML(this.props, this);
+        this.render({ props: [] });
       };
 
       img.onerror = (error) => {
@@ -222,7 +193,7 @@ export class RotarySlider {
     // Reset channel value and refresh the display
     this.props.channels[0].range.value = defaultValue;
     this.props.linearValue = this.getLinearValue(defaultValue);
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
 
     // Notify backend of the discrete change
     Cabbage.sendControlData({ channel: CabbageUtils.getChannelId(this.props), value: defaultValue, gesture: "complete" }, this.vscode);
@@ -418,7 +389,7 @@ export class RotarySlider {
 
     // Update the widget display
     const widgetDiv = CabbageUtils.getWidgetDiv(this.props);
-    widgetDiv.innerHTML = this.getInnerHTML();
+    widgetDiv.innerHTML = this.toHTML();
 
     // Send denormalized value directly to backend
     Cabbage.sendControlData({ channel: CabbageUtils.getChannelId(this.props), value: snappedSkewedValue, gesture: "value" }, this.vscode);
@@ -492,7 +463,7 @@ export class RotarySlider {
 
         // Update the display
         const widgetDiv = CabbageUtils.getWidgetDiv(this.props);
-        widgetDiv.innerHTML = this.getInnerHTML();
+        widgetDiv.innerHTML = this.toHTML();
         widgetDiv.querySelector('input').focus();
 
         // Send denormalized value directly to backend
@@ -552,8 +523,8 @@ export class RotarySlider {
     `;
   }
 
-  getInnerHTML() {
-    // console.log(`RotarySlider getInnerHTML: visible=${this.props.visible}, opacity=${this.props.thumb.opacity}`);
+  toHTML() {
+    // console.log(`RotarySlider toHTML: visible=${this.props.visible}, opacity=${this.props.thumb.opacity}`);
     const range = CabbageUtils.getChannelRange(this.props, 0);
     const currentValue = range.value !== null && range.value !== undefined ? range.value : range.defaultValue;
 
@@ -751,5 +722,13 @@ export class RotarySlider {
       </svg>
       <div style="position: absolute; left: 50%; transform: translateX(-50%); top: ${labelTop}px; font-size: ${labelFontSize}px; font-family: ${this.props.style.label.fontFamily}; color: ${this.props.style.label.fontColor}; text-align: center; white-space: nowrap; pointer-events: none; opacity: ${this.props.visible ? 1 : 0};">${this.props.label.text}</div>
     `;
+  }
+  render(changes) {
+    if (changes === undefined
+      || changes.props?.includes('filmStrip')
+      || changes.props?.includes('currentCsdFile')) {
+      this.loadFilmStripImage();
+    }
+    this.widgetDiv.innerHTML = this.toHTML();
   }
 }

@@ -3,12 +3,11 @@
 // See the LICENSE for details.
 
 import { CabbageUtils, CabbageColours } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { getCabbageMode } from "../sharedState.js";
 
-export class NumberSlider {
-    constructor() {
-        this.props = {
+export class NumberSlider extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 10,
                 "left": 10,
@@ -23,19 +22,11 @@ export class NumberSlider {
                 }
             ],
             "value": null,
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
             "automatable": true,
-            "type": "numberSlider",
             "velocity": 0,
             "popup": true,
             "sensitivity": 0.5,
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -64,6 +55,8 @@ export class NumberSlider {
             "valuePrefix": "",
             "valuePostfix": ""
         };
+    constructor() {
+        super();
 
         this.isDragging = false;
         this.startY = 0;
@@ -71,10 +64,6 @@ export class NumberSlider {
         this.parameterIndex = 0;
         this.vscode = null;
         this.decimalPlaces = CabbageUtils.getDecimalPlaces(CabbageUtils.getChannelRange(this.props, 0, 'drag').increment);
-
-        // Use centralized reactive props helper to manage visible/active toggling and cleanup
-        // Pass explicit opts so we take advantage of the new per-key/watch-mode API defaults.
-        this.props = CabbageUtils.createReactiveProps(this, this.props, { lazyPath: true, mode: 'change' });
     }
 
 
@@ -226,13 +215,13 @@ export class NumberSlider {
                     alert(`Please enter a value between ${range.min} and ${range.max}`);
                 }
                 sliderDiv.removeChild(input);
-                sliderDiv.innerHTML = this.getInnerHTML();
+                sliderDiv.innerHTML = this.toHTML();
             }
         });
 
         input.addEventListener('blur', () => {
             sliderDiv.removeChild(input);
-            sliderDiv.innerHTML = this.getInnerHTML();
+            sliderDiv.innerHTML = this.toHTML();
         });
 
         sliderDiv.innerHTML = '';
@@ -244,12 +233,12 @@ export class NumberSlider {
     updateSliderValue() {
         const widgetDiv = CabbageUtils.getWidgetDiv(this.props);
         if (widgetDiv) {
-            widgetDiv.innerHTML = this.getInnerHTML();
+            widgetDiv.innerHTML = this.toHTML();
         }
     }
 
-    getInnerHTML() {
-        // console.log(`NumberSlider getInnerHTML: visible=${this.props.visible}, opacity=${this.props.opacity}`);
+    toHTML() {
+        // console.log(`NumberSlider toHTML: visible=${this.props.visible}, opacity=${this.props.opacity}`);
         const { width, height } = this.props.bounds;
         const fontSize = this.props.style.fontSize === "auto" || this.props.style.fontSize === 0 ? 12 : this.props.style.fontSize;
         const channelId = CabbageUtils.getWidgetDivId(this.props);
@@ -342,6 +331,9 @@ export class NumberSlider {
             </div>
         `;
         return html;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
     // Helper methods for skew functionality

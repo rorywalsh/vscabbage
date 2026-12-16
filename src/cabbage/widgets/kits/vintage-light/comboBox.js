@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Vintage kit — combo box.
 // Overrides the built-in `comboBox` type with a native select.
 // Dynamic `populate` directories are not supported by this kit; use `items`.
@@ -86,9 +87,8 @@ const STYLES = `
 }
 `;
 
-export class VintageComboBox {
-    constructor() {
-        this.props = {
+export class VintageComboBox extends CabbageWidget {
+    static initialProps = {
             ...baseProps("comboBox", {
                 bounds: { top: 10, left: 10, width: 160, height: 36 },
                 channels: [{
@@ -104,8 +104,9 @@ export class VintageComboBox {
                     color: comboColors(),
                 },
             }),
-            "type": "comboBox",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -118,7 +119,6 @@ export class VintageComboBox {
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     getItems() {
@@ -167,7 +167,7 @@ export class VintageComboBox {
         return Math.max(0, Math.min(items.length - 1, Math.round(index)));
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("vintage-combo-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -202,6 +202,9 @@ export class VintageComboBox {
                     ${options}
                 </select>
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 
@@ -250,6 +253,6 @@ export class VintageComboBox {
 
             const messageValue = channelType === "string" ? select.value : valueToSend;
             sendValue(this, messageValue, "complete");
-            CabbageUtils.updateInnerHTML(this.props, this);
+            this.render();
         });
     }}

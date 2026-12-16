@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Punch kit — horizontal slider.
 // Overrides the built-in `horizontalSlider` type.
 
@@ -118,9 +119,8 @@ const STYLES = `
 }
 `;
 
-export class PunchHorizontalSlider {
-    constructor() {
-        this.props = {
+export class PunchHorizontalSlider extends CabbageWidget {
+    static initialProps = {
             ...baseProps("horizontalSlider", {
                 bounds: { top: 10, left: 10, width: 220, height: 44 },
                 channels: [{
@@ -135,8 +135,9 @@ export class PunchHorizontalSlider {
                     color: sliderColors(),
                 },
             }),
-            "type": "horizontalSlider",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -149,10 +150,9 @@ export class PunchHorizontalSlider {
             'style.borderRadius', 'style.borderWidth', 'style.borderColor',
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign', 'style.backgroundColor',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("punch-hslider-styles", STYLES);
 
         const range = getRange(this.props);
@@ -181,6 +181,9 @@ export class PunchHorizontalSlider {
                 </div>
                 ${valueText}
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

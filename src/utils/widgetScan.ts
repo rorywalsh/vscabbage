@@ -76,14 +76,12 @@ const READ_CONCURRENCY = 6;
 const HEADER_BYTES = 16 * 1024;
 
 /**
- * A genuine widget builds a `props` object in its constructor and gives it a
- * layout-ish key (`bounds`, `channels`, `zIndex`). Requiring these keeps helper
- * classes, web components and framework utilities from being registered as
- * widgets. Props may be built with a helper function, so the assignment itself
- * is not required to be a bare object literal.
+ * A genuine widget declares `static initialProps` with a layout-ish key
+ * (`bounds`, `channels`, `zIndex`). Requiring these keeps helper classes, web
+ * components and framework utilities from being registered as widgets.
  */
-const WIDGET_PROPS_ASSIGNMENT = /this\.props\s*=/;
-const WIDGET_PROPS_OBJECT = /this\.props\s*=\s*\{/;
+const WIDGET_PROPS_ASSIGNMENT = /static\s+initialProps\s*=/;
+const WIDGET_PROPS_OBJECT = /static\s+initialProps\s*=\s*\{/;
 const WIDGET_LAYOUT_KEY = /["']?\b(?:bounds|channels|zIndex)\b["']?\s*:/;
 
 /**
@@ -119,7 +117,7 @@ function readString(source: string, start: number): { value: string; end: number
 }
 
 /**
- * Finds the widget's own `type` property inside the `this.props = { ... }`
+ * Finds the widget's own `type` property inside the `static initialProps = { ... }`
  * literal. Nested objects (for example channel descriptors) also have `type`
  * keys, so only depth-1 string keys are considered.
  */
@@ -214,7 +212,7 @@ function isIgnoredDirectory(name: string): boolean {
 
 /**
  * Reads a widget's target type from an explicit marker. A "preset" kit widget
- * extends a built-in class instead of declaring a literal `this.props` object,
+ * extends a built-in class instead of declaring a literal `static initialProps` object,
  * so its type cannot be inferred from the props literal. It declares the type
  * with either a static class field or a header comment:
  *
@@ -261,13 +259,13 @@ export function extractWidgetInfoFromFile(content: string): WidgetInfo | null {
             return { className, widgetType: declaredType };
         }
 
-        // Reject ordinary exported classes. A widget initialises `this.props`
+        // Reject ordinary exported classes. A widget declares `static initialProps`
         // with a layout-ish object.
         if (!WIDGET_PROPS_ASSIGNMENT.test(content) || !WIDGET_LAYOUT_KEY.test(content)) {
             return null;
         }
 
-        // Read the widget's own `type` key (depth 1 of the props object).
+        // Read the widget's own `type` key (depth 1 of initialProps) when present.
         // Falling back to the class name keeps older widgets working.
         const widgetType = findWidgetTypeInProps(content)
             ?? className.charAt(0).toLowerCase() + className.slice(1);

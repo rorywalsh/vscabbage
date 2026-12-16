@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Vintage kit — button.
 // Overrides the built-in `button` type with the Vintage indicator-button look.
 
@@ -119,9 +120,8 @@ const STYLES = `
 }
 `;
 
-export class VintageButton {
-    constructor() {
-        this.props = {
+export class VintageButton extends CabbageWidget {
+    static initialProps = {
             ...baseProps("button", {
                 bounds: { top: 10, left: 10, width: 90, height: 80 },
                 channels: [{
@@ -137,8 +137,9 @@ export class VintageButton {
                     color: toggleColors(),
                 },
             }),
-            "type": "button",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -151,7 +152,6 @@ export class VintageButton {
             'style.on', 'style.off', 'style.hover', 'style.active',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     labelText(isOn) {
@@ -165,7 +165,7 @@ export class VintageButton {
         return "";
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("vintage-button-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -189,6 +189,9 @@ export class VintageButton {
                     ${label}
                 </button>
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

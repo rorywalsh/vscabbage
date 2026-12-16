@@ -2,16 +2,15 @@
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
 
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { CabbageUtils, CabbageColours } from "../utils.js";
 import { getCabbageMode } from "../sharedState.js";
 
 /**
  * Horizontal Range Slider class
  */
-export class HorizontalRangeSlider {
-  constructor() {
-    this.props = {
+export class HorizontalRangeSlider extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -22,18 +21,10 @@ export class HorizontalRangeSlider {
         { "id": "hrslider", "event": "valueChanged" }
       ],
       "value": null,
-      "zIndex": 0,
-      "type": "horizontalRangeSlider",
       "velocity": 0,
       "popup": false,
-      "visible": true,
-      "active": true,
       "automatable": true,
 
-      "persistence": {
-        "preset": true,
-        "session": true
-      },
 
       "label": {
         "text": "",
@@ -84,6 +75,8 @@ export class HorizontalRangeSlider {
         }
       }
     };
+  constructor() {
+    super();
 
     this.parameterIndex = 0;
     this.moveListener = this.pointerMove.bind(this);
@@ -94,7 +87,6 @@ export class HorizontalRangeSlider {
     this.isMouseDown = false;
     this.decimalPlaces = 0;
     // Wrap props with reactive proxy
-    this.props = CabbageUtils.createReactiveProps(this, this.props);
   }
 
   pointerUp(evt) {
@@ -161,7 +153,7 @@ export class HorizontalRangeSlider {
 
       this.props.channels[0].range.value = Math.round(this.props.channels[0].range.value / range.increment) * range.increment;
       this.startValue = this.props.channels[0].range.value;
-      CabbageUtils.updateInnerHTML(this.props, this);
+      this.render();
 
       Cabbage.sendControlData({ channel: CabbageUtils.getChannelId(this.props), value: this.props.channels[0].range.value, gesture: "begin" }, this.vscode);
     }
@@ -281,7 +273,7 @@ export class HorizontalRangeSlider {
     this.props.channels[0].range.value = newValue;
 
     // Update the slider appearance
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
 
     // Send denormalized value directly to backend
     const valueToSend = this.props.channels[0].range.value;
@@ -310,7 +302,7 @@ export class HorizontalRangeSlider {
 
     // Reset channel value and refresh the display
     this.props.channels[0].range.value = defaultValue;
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
 
     // Notify backend of the discrete change
     Cabbage.sendControlData({
@@ -334,13 +326,13 @@ export class HorizontalRangeSlider {
       const inputValue = parseFloat(evt.target.value);
       if (!isNaN(inputValue) && inputValue >= range.min && inputValue <= range.max) {
         this.props.channels[0].range.value = inputValue;
-        CabbageUtils.updateInnerHTML(this.props, this);
+        this.render();
         widgetDiv.querySelector('input').focus();
       }
     }
   }
 
-  getInnerHTML() {
+  toHTML() {
     const range = CabbageUtils.getChannelRange(this.props, 0);
     const currentValue = this.props.channels[0].range.value ?? range.defaultValue;
     const popup = document.getElementById('popupValue');
@@ -429,5 +421,8 @@ export class HorizontalRangeSlider {
         ${valueTextElement}
       </svg>
     `;
+  }
+  render() {
+    this.widgetDiv.innerHTML = this.toHTML();
   }
 }

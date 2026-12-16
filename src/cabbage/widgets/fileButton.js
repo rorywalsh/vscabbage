@@ -10,9 +10,7 @@ import { Cabbage } from "../cabbage.js";
   * File Button for file browsing @extends Button
   */
 export class FileButton extends Button {
-  constructor() {
-    super();
-    this.props = {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -26,17 +24,9 @@ export class FileButton extends Button {
           "type": "string"
         }],
       "value": null,
-      "zIndex": 0,
-      "visible": true,
-      "active": true,
       "automatable": false,
       "radioGroup": -1,
-      "type": "fileButton",
 
-      "persistence": {
-        "preset": true,
-        "session": true
-      },
 
       "style": {
         "opacity": 1,
@@ -78,13 +68,14 @@ export class FileButton extends Button {
       "openAtLastKnownLocation": true,
       "mode": "file"
     };
+  constructor() {
+    super();
 
     this.vscode = null;
     this.isMouseDown = false;
     this.isMouseInside = false;
     this.parameterIndex = 0;
     // Wrap props with reactive proxy to unify visible/active handling
-    this.props = CabbageUtils.createReactiveProps(this, this.props);
   }
 
   pointerDown(evt) {
@@ -110,7 +101,7 @@ export class FileButton extends Button {
       });
     }
 
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
   }
 
   openNativeFileDialog() {

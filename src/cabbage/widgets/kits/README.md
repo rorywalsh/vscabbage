@@ -72,7 +72,7 @@ export class ThemedButton extends Button {
 
     constructor() {
         super();
-        this.props = CabbageUtils.createReactiveProps(this, deepMerge(base, PRESET));
+        this.props = deepMerge(base, PRESET); // the framework installs the proxy
         this.hiddenProps = [/* properties locked in the property panel */];
     }
 }
@@ -88,7 +88,7 @@ same type again replaces the previous override.
 
 Each widget owns its own styling; there is no shared kit stylesheet mechanism.
 
-- **Simplest:** use inline `style="..."` attributes in `getInnerHTML()` (this is
+- **Simplest:** use inline `style="..."` attributes in `render()` (this is
   what `CustomWidgetTemplate.js` does).
 - **Class-based CSS** (`:hover`, pseudo-elements, `@keyframes`) can be added by
   returning a `<style>` block, but that duplicates the rules per widget

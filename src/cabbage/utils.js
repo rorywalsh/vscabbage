@@ -4,6 +4,22 @@
 import { vscode, currentCsdPath, getCabbageMode } from "./sharedState.js";
 import { Cabbage } from "./cabbage.js";
 
+/**
+ * Props the framework supplies for every widget. Widget constructors only need
+ * to declare widget-specific props; these defaults are merged in by the
+ * framework before the CSD/backend props are applied.
+ */
+const COMMON_WIDGET_PROPS = Object.freeze({
+  zIndex: 0,
+  visible: true,
+  active: true,
+  automatable: false,
+  persistence: Object.freeze({ preset: true, session: true }),
+});
+
+/** Tracks props objects that are already wrapped by createReactiveProps(). */
+const reactivePropsTargets = new WeakSet();
+
 export class CabbageUtils {
   /**
    * Return a default range object. For drag interactions use increment 0.001, for click interactions use 1.
@@ -112,43 +128,33 @@ export class CabbageUtils {
     }
     return undefined;
   }
+  /**
+   * Compatibility helper: ask an in-place widget to render itself.
+   *
+   * New widgets should call this.render() directly. The element/channel
+   * arguments are kept for existing integrations that still call this helper.
+   */
   static updateInnerHTML(channelOrProps, instance, element = null) {
-    // If an element is provided, use it directly (preserve existing behaviour)
-    if (element) {
+    if (instance && typeof instance.render === 'function') {
       try {
-        element.innerHTML = instance.getInnerHTML();
+        instance.render();
       } catch (e) {
-        console.error('updateInnerHTML: failed to update provided element', e);
+        console.error('updateInnerHTML: widget.render() failed', e);
       }
       return;
     }
 
-    // Determine the target element:
-    // - If channelOrProps is an object, treat it as `props` and resolve via getWidgetDiv(props)
-    // - If it's a string, treat it as an element id/channel and use document.getElementById(id)
-    let targetElement = null;
-    let expectedId = null;
-    if (channelOrProps && typeof channelOrProps === 'object') {
-      expectedId = CabbageUtils.getWidgetDivId(channelOrProps);
-      targetElement = CabbageUtils.getWidgetDiv(channelOrProps);
-    } else {
-      expectedId = channelOrProps;
-      targetElement = document.getElementById(channelOrProps);
-    }
+    const targetElement = element
+      || (channelOrProps && typeof channelOrProps === 'object'
+        ? CabbageUtils.getWidgetDiv(channelOrProps)
+        : document.getElementById(channelOrProps));
 
-    if (targetElement) {
-      // If we have an expected id (string), optionally verify it matches the found element's id.
-      if (!expectedId || targetElement.id === expectedId) {
-        try {
-          targetElement.innerHTML = instance.getInnerHTML();
-        } catch (e) {
-          console.error('updateInnerHTML: failed to update innerHTML', e);
-        }
-      } else {
-        console.log('Element id mismatch in updateInnerHTML: expected', expectedId, 'found', targetElement.id);
+    if (targetElement && instance && typeof instance.toHTML === 'function') {
+      try {
+        targetElement.innerHTML = instance.toHTML();
+      } catch (e) {
+        console.error('updateInnerHTML: failed to update innerHTML', e);
       }
-    } else {
-      console.log('Element not found for updateInnerHTML:', channelOrProps);
     }
   }
 
@@ -244,6 +250,22 @@ export class CabbageUtils {
   }
 
   /**
+   * The shared VS Code API instance, or null in plugin mode.
+   * @returns {object|null}
+   */
+  static getVsCode() {
+    return vscode;
+  }
+
+  /**
+   * True when the current webview is running inside VS Code.
+   * @returns {boolean}
+   */
+  static isVsCode() {
+    return !!vscode;
+  }
+
+  /**
    * Applies wrapper-level pointer-event gating for a widget.
    *
    * A widget's wrapper div spans its whole bounds, so it must not hit-test
@@ -297,6 +319,55 @@ export class CabbageUtils {
   }
 
   /**
+   * Build the props object for a widget: common framework defaults + the
+   * widget's own props + the framework-supplied type, with the reactive proxy
+   * installed once.
+   *
+   * This is called by WidgetManager after construction, so widget authors no
+   * longer need to repeat common props or call createReactiveProps().
+   *
+   * @param {Object} widget - The widget instance (this).
+   * @param {string} type - The widget type used to create the instance.
+   * @param {Object} ownProps - Props declared by the widget constructor.
+   * @returns {Proxy} The live props object.
+   */
+  static createWidgetProps(widget, type, ownProps = {}) {
+    if (reactivePropsTargets.has(ownProps)) {
+      // Transitional path: the widget already installed its own proxy.
+      // Still fill any missing framework defaults and force the type.
+      for (const [key, value] of Object.entries(COMMON_WIDGET_PROPS)) {
+        if (key === 'persistence') {
+          ownProps.persistence = {
+            ...COMMON_WIDGET_PROPS.persistence,
+            ...(ownProps.persistence || {}),
+          };
+        } else if (typeof ownProps[key] === 'undefined') {
+          ownProps[key] = value;
+        }
+      }
+      if (type) {
+        ownProps.type = type;
+      }
+      return ownProps;
+    }
+
+    const merged = {
+      ...COMMON_WIDGET_PROPS,
+      ...ownProps,
+      persistence: {
+        ...COMMON_WIDGET_PROPS.persistence,
+        ...(ownProps.persistence || {}),
+      },
+    };
+
+    if (type) {
+      merged.type = type;
+    }
+
+    return CabbageUtils.createReactiveProps(widget, merged);
+  }
+
+  /**
    * Wrap a props object in a Proxy that reacts to common widget property changes.
    * The proxy will toggle pointer-events for 'visible' and 'active', and perform
    * safe cleanup when a widget is disabled (active = false).
@@ -344,7 +415,7 @@ export class CabbageUtils {
       return false;
     }
 
-    return new Proxy(props, {
+    const proxy = new Proxy(props, {
       set: (target, key, value) => {
         const oldValue = target[key];
         // assign the new value
@@ -415,6 +486,9 @@ export class CabbageUtils {
         return true;
       }
     });
+
+    reactivePropsTargets.add(proxy);
+    return proxy;
   }
   /**
    * this function will return the number of plugin parameter in our widgets array
@@ -879,7 +953,7 @@ export class CabbageUtils {
    * @param {number} parameterIndex - Parameter index for the widget (deprecated - backend handles routing)
    * @param {Object} vscode - VSCode API instance
    */
-  static handleMouseMove(evt, props, parameterIndex, vscode) {
+  static handleMouseMove(evt, props, parameterIndex, vs = vscode) {
     const rect = evt.currentTarget.getBoundingClientRect();
     const nx = (evt.clientX - rect.left) / rect.width;
     const ny = (evt.clientY - rect.top) / rect.height;
@@ -890,11 +964,11 @@ export class CabbageUtils {
       const dragY = CabbageUtils.getChannelByEvent(props, 'mouseDragY', 'drag');
       if (dragX) {
         const scaledValue = nx * (dragX.range.max - dragX.range.min) + dragX.range.min;
-        Cabbage.sendControlData({ channel: dragX.id, value: scaledValue, gesture: "value" }, vscode);
+        Cabbage.sendControlData({ channel: dragX.id, value: scaledValue, gesture: "value" }, vs);
       }
       if (dragY) {
         const scaledValue = ny * (dragY.range.max - dragY.range.min) + dragY.range.min;
-        Cabbage.sendControlData({ channel: dragY.id, value: scaledValue, gesture: "value" }, vscode);
+        Cabbage.sendControlData({ channel: dragY.id, value: scaledValue, gesture: "value" }, vs);
       }
     } else {
       // Mouse movement without button pressed
@@ -902,11 +976,11 @@ export class CabbageUtils {
       const moveY = CabbageUtils.getChannelByEvent(props, 'mouseMoveY', 'mouse');
       if (moveX) {
         const scaledValue = nx * (moveX.range.max - moveX.range.min) + moveX.range.min;
-        Cabbage.sendControlData({ channel: moveX.id, value: scaledValue, gesture: "complete" }, vscode);
+        Cabbage.sendControlData({ channel: moveX.id, value: scaledValue, gesture: "complete" }, vs);
       }
       if (moveY) {
         const scaledValue = ny * (moveY.range.max - moveY.range.min) + moveY.range.min;
-        Cabbage.sendControlData({ channel: moveY.id, value: scaledValue, gesture: "complete" }, vscode);
+        Cabbage.sendControlData({ channel: moveY.id, value: scaledValue, gesture: "complete" }, vs);
       }
     }
   }
@@ -941,7 +1015,7 @@ export class CabbageUtils {
    * @param {Object} vscode - VSCode API instance
    * @param {Function} onDragStart - Optional callback for when drag starts
    */
-  static handleMouseDown(evt, props, parameterIndex, vscode, onDragStart = null) {
+  static handleMouseDown(evt, props, parameterIndex, vs = vscode, onDragStart = null) {
     const button = typeof evt.button === 'number' ? evt.button : 0;
 
     // Press channel for the button that triggered this event
@@ -951,7 +1025,7 @@ export class CabbageUtils {
       'click'
     );
     if (pressCh) {
-      Cabbage.sendControlData({ channel: pressCh.id, value: 1, gesture: "begin" }, vscode);
+      Cabbage.sendControlData({ channel: pressCh.id, value: 1, gesture: "begin" }, vs);
     }
 
     // valueChanged is a left-click interaction. Right and middle presses only
@@ -960,14 +1034,14 @@ export class CabbageUtils {
       // Click shorthand
       const clickCh = CabbageUtils.getChannelByEvent(props, 'valueChanged', 'click');
       if (clickCh) {
-        Cabbage.sendControlData({ channel: clickCh.id, value: 1, gesture: "complete" }, vscode);
-        Cabbage.sendControlData({ channel: clickCh.id, value: 0, gesture: "complete" }, vscode);
+        Cabbage.sendControlData({ channel: clickCh.id, value: 1, gesture: "complete" }, vs);
+        Cabbage.sendControlData({ channel: clickCh.id, value: 0, gesture: "complete" }, vs);
       }
       // Value changed toggle
       const valueCh = CabbageUtils.getChannelByEvent(props, 'valueChanged', 'valueChanged');
       if (valueCh) {
         props.value = props.value === 0 ? 1 : 0;
-        Cabbage.sendControlData({ channel: valueCh.id, value: props.value, gesture: "complete" }, vscode);
+        Cabbage.sendControlData({ channel: valueCh.id, value: props.value, gesture: "complete" }, vs);
       }
     }
 
@@ -985,7 +1059,7 @@ export class CabbageUtils {
    * @param {Object} vscode - VSCode API instance
    * @param {Function} onDragEnd - Optional callback for when drag ends
    */
-  static handleMouseUp(evt, props, parameterIndex, vscode, onDragEnd = null) {
+  static handleMouseUp(evt, props, parameterIndex, vs = vscode, onDragEnd = null) {
     const button = typeof evt.button === 'number' ? evt.button : 0;
     let relCh = CabbageUtils.getChannelByEvent(
       props,
@@ -1003,7 +1077,7 @@ export class CabbageUtils {
       );
     }
     if (relCh) {
-      Cabbage.sendControlData({ channel: relCh.id, value: 0, gesture: "end" }, vscode);
+      Cabbage.sendControlData({ channel: relCh.id, value: 0, gesture: "end" }, vs);
     }
 
     // Call optional drag end callback
@@ -1018,13 +1092,13 @@ export class CabbageUtils {
    * @param {boolean} inside - True when the pointer enters the widget bounds
    * @param {Object} vscode - VSCode API instance (null in plugin mode)
    */
-  static handleMouseInside(props, inside, vscode) {
+  static handleMouseInside(props, inside, vs = vscode) {
     const insideCh = CabbageUtils.getChannelByEvent(props, 'mouseInside', 'click');
     if (!insideCh) {
       return;
     }
     const value = inside ? insideCh.range.max : insideCh.range.min;
-    Cabbage.sendControlData({ channel: insideCh.id, value: value, gesture: "complete" }, vscode);
+    Cabbage.sendControlData({ channel: insideCh.id, value: value, gesture: "complete" }, vs);
   }
 }
 

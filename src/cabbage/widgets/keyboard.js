@@ -3,19 +3,14 @@
 // See the LICENSE file for details.
 
 import { CabbageUtils } from "../utils.js";
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { keyboardMidiInput } from "../keyboardMidiInput.js";
 
 /**
  * MidiKeyboard class
  */
-export class MidiKeyboard {
-  constructor() {
-    // Generate unique ID for this instance
-    this.instanceId = Math.random().toString(36).substring(7);
-    console.log(`[Keyboard ${this.instanceId}] Constructor called - NEW INSTANCE`);
-
-    this.props = {
+export class MidiKeyboard extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 0,
         "left": 0,
@@ -28,8 +23,6 @@ export class MidiKeyboard {
 
       "value": 36,
       "automatable": false,
-      "active": true,
-      "visible": true,
 
       "style": {
         "opacity": 1,
@@ -38,8 +31,6 @@ export class MidiKeyboard {
         "fontColor": "#000000",
         "textAlign": "center"
       },
-      "type": "keyboard",
-      "zIndex": 0,
 
       "label": {},
 
@@ -53,6 +44,12 @@ export class MidiKeyboard {
       "octaves": -1,
       "baseOctave": 3
     };
+  constructor() {
+    super();
+    // Generate unique ID for this instance
+    this.instanceId = Math.random().toString(36).substring(7);
+    console.log(`[Keyboard ${this.instanceId}] Constructor called - NEW INSTANCE`);
+
 
     this.isMouseDown = false; // Track the state of the mouse button
     this.lastTarget = null; // Track the last element we processed to prevent duplicates
@@ -77,26 +74,6 @@ export class MidiKeyboard {
     this.noteMap = {};
     this.activeNotes = new Set(); // Track active notes
     this.vscode = null;
-
-    // Wrap props with reactive proxy to unify visible/active handling
-    this.props = CabbageUtils.createReactiveProps(this, this.props, {
-      onPropertyChange: (prop, value) => {
-        // Re-render when bounds change to recalculate octaves
-        if (prop === 'bounds' && this.widgetDiv) {
-          CabbageUtils.updateInnerHTML(this.props, this);
-        }
-        // If baseOctave changes, inform the keyboardMidiInput so computer keyboard mapping updates
-        if (prop === 'baseOctave') {
-          try {
-            if (keyboardMidiInput && typeof keyboardMidiInput.setBaseOctave === 'function') {
-              keyboardMidiInput.setBaseOctave(value);
-            }
-          } catch (e) {
-            console.warn('Cabbage: Failed to set keyboard base octave', e);
-          }
-        }
-      }
-    });
 
     // Define an array of note names
     const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -323,7 +300,7 @@ export class MidiKeyboard {
     // This matches the noteMap range defined in the constructor
     if (this.octaveOffset < -2) { this.octaveOffset = -2; }
     if (this.octaveOffset > 8) { this.octaveOffset = 8; }
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
   }
 
   mount(widgetDiv, mode) {
@@ -344,7 +321,7 @@ export class MidiKeyboard {
     // Re-render after a short delay to ensure the div has its width CSS
     // applied. This fixes octave calculation before the div width is set.
     requestAnimationFrame(() => {
-      CabbageUtils.updateInnerHTML(this.props, this);
+      this.render();
     });
   }
 
@@ -412,7 +389,7 @@ export class MidiKeyboard {
     document.addEventListener("midiEvent", this.boundMidiMessageListener);
   }
 
-  getInnerHTML() {
+  toHTML() {
     const scaleFactor = 0.9; // Adjusting this to fit the UI designer bounding rect
 
     let whiteKeyWidth;
@@ -502,5 +479,17 @@ export class MidiKeyboard {
                 onpointerdown="event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation(); console.log('Octave UP'); window.__keyboard_${widgetId}.changeOctave(1); return false;">+</button>
       </div>
     `;
+  }
+  render() {
+    try {
+      if (typeof this.props.baseOctave !== 'undefined'
+        && keyboardMidiInput
+        && typeof keyboardMidiInput.setBaseOctave === 'function') {
+        keyboardMidiInput.setBaseOctave(this.props.baseOctave);
+      }
+    } catch (e) {
+      console.warn('Cabbage: Failed to set keyboard base octave', e);
+    }
+    this.widgetDiv.innerHTML = this.toHTML();
   }
 }

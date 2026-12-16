@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Illum kit — button.
 // Overrides the built-in `button` type with the Illum indicator-button look.
 
@@ -121,9 +122,8 @@ const STYLES = `
 }
 `;
 
-export class IllumButton {
-    constructor() {
-        this.props = {
+export class IllumButton extends CabbageWidget {
+    static initialProps = {
             ...baseProps("button", {
                 bounds: { top: 10, left: 10, width: 90, height: 80 },
                 channels: [{
@@ -139,8 +139,9 @@ export class IllumButton {
                     color: toggleColors(),
                 },
             }),
-            "type": "button",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -153,7 +154,6 @@ export class IllumButton {
             'style.on', 'style.off', 'style.hover', 'style.active',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     labelText(isOn) {
@@ -167,7 +167,7 @@ export class IllumButton {
         return "";
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("illum-button-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -190,6 +190,9 @@ export class IllumButton {
                     ${label}
                 </button>
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Vintage kit — checkbox.
 // Overrides the built-in `checkBox` type with a native checkbox.
 
@@ -93,9 +94,8 @@ const STYLES = `
 }
 `;
 
-export class VintageCheckbox {
-    constructor() {
-        this.props = {
+export class VintageCheckbox extends CabbageWidget {
+    static initialProps = {
             ...baseProps("checkBox", {
                 bounds: { top: 10, left: 10, width: 170, height: 30 },
                 channels: [{
@@ -110,8 +110,9 @@ export class VintageCheckbox {
                     color: toggleColors(),
                 },
             }),
-            "type": "checkBox",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -124,10 +125,9 @@ export class VintageCheckbox {
             'style.on', 'style.off', 'style.hover', 'style.active',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("vintage-checkbox-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -146,6 +146,9 @@ export class VintageCheckbox {
                 <span class="vintage-box" aria-hidden="true"></span>
                 ${label}
             </label>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

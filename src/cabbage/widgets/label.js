@@ -1,7 +1,7 @@
 // MIT License
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { CabbageUtils } from "../utils.js";
 
 // Auto font sizing: fit single-line text inside the widget bounds.
@@ -19,9 +19,8 @@ const LABEL_MEASURE_REFERENCE_SIZE = 100;
 /**
  * Label class
  */
-export class Label {
-    constructor() {
-        this.props = {
+export class Label extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 0,
                 "left": 0,
@@ -33,16 +32,8 @@ export class Label {
                 "range": { "defaultValue": 0, "increment": 1, "max": 1, "min": 0, "skew": 1 },
                 "event": "valueChanged"
             }],
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
             "automatable": false,
-            "type": "label",
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -57,9 +48,10 @@ export class Label {
                 "text": "Default Label"
             }
         };
+    constructor() {
+        super();
         this.vscode = null;
         // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
 
@@ -118,7 +110,7 @@ export class Label {
         return fontSize;
     }
 
-    getInnerHTML() {
+    toHTML() {
         const fontSize = this.getFontSize();
 
         const alignMap = {
@@ -149,5 +141,8 @@ export class Label {
                 </svg>
             </div>
         `;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 }

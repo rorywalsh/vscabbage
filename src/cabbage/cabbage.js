@@ -89,6 +89,7 @@
  * @module Cabbage
  */
 
+import { getVSCode } from "./sharedState.js";
 
 export class Cabbage {
 
@@ -112,7 +113,7 @@ export class Cabbage {
    * @param {string} [data.gesture="complete"] - The gesture type: "begin" (start of interaction), "value" (during interaction), "end" (end of continuous interaction), or "complete" (discrete action e.g. button click).
    * @param {Object|null} vscode - VS Code API object (null for plugin mode)
    */
-  static sendControlData({ channel, value, gesture = "complete" }, vscode = null) {
+  static sendControlData({ channel, value, gesture = "complete" }, vscode = getVSCode()) {
     const msg = {
       command: "controlData",
       channel: channel,
@@ -141,7 +142,7 @@ export class Cabbage {
    * @param {Object|null} vscode - VS Code API object (null for plugin mode)
    * @param {Object} additionalData - Additional initialization data
    */
-  static isReadyToLoad(vscode = null, additionalData = {}) {
+  static isReadyToLoad(vscode = getVSCode(), additionalData = {}) {
     this.sendCustomCommand("isReadyToLoad", vscode);
   }
   /**
@@ -152,7 +153,7 @@ export class Cabbage {
    * @param {number} dataByte2 - Second MIDI data byte
    * @param {Object|null} vscode - VS Code API object (null for plugin mode)
    */
-  static sendMidiMessageFromUI(statusByte, dataByte1, dataByte2, vscode = null) {
+  static sendMidiMessageFromUI(statusByte, dataByte1, dataByte2, vscode = getVSCode()) {
     var message = {
       "statusByte": statusByte,
       "dataByte1": dataByte1,
@@ -267,7 +268,7 @@ export class Cabbage {
    * The response will be sent via hostMessageCallback with:
    * {command: "resizeResponse", accepted: boolean, width: number, height: number}
    */
-  static requestResize(width, height, vscode = null) {
+  static requestResize(width, height, vscode = getVSCode()) {
     const msg = {
       command: "requestResize",
       width: width,
@@ -324,7 +325,7 @@ export class Cabbage {
      * @param {number|string} data - The data to send (number or string)
      * @param {Object|null} vscode - VS Code API object (null for plugin mode)
      */
-  static sendChannelData(channel, data, vscode = null) {
+  static sendChannelData(channel, data, vscode = getVSCode()) {
     var message = {
       "channel": channel
     };
@@ -378,7 +379,7 @@ export class Cabbage {
    * `id` (top-level or any `channels[].id`) plus the properties to change.
    * @param {Object|null} vscode - VS Code API object (null for plugin mode)
    */
-  static sendWidgetUpdate(widget, vscode = null) {
+  static sendWidgetUpdate(widget, vscode = getVSCode()) {
     const msg = {
       command: "widgetStateUpdate",
       obj: JSON.stringify(CabbageUtils.sanitizeForEditor(widget))
@@ -556,7 +557,7 @@ export class Cabbage {
     };
   }
 
-  static sendCustomCommand(command, vscode = null, additionalData = {}) {
+  static sendCustomCommand(command, vscode = getVSCode(), additionalData = {}) {
     const msg = {
       command: command,
       text: JSON.stringify(additionalData)
@@ -582,4 +583,76 @@ export class Cabbage {
       }
     }
   }
+}
+
+/**
+ * Optional base class for custom widgets.
+ *
+ * Widgets declare their starting props in `static initialProps`. The framework
+ * merges common props, forces the type and installs the reactive proxy after
+ * construction. `this.props` is always the live state object.
+ */
+export class CabbageWidget {
+  constructor() {
+    const initial = new.target.initialProps || {};
+    this.props = (typeof structuredClone === 'function')
+      ? structuredClone(initial)
+      : JSON.parse(JSON.stringify(initial));
+    this.channelNames = (initial.channels || [])
+      .map((channel) => channel && channel.id)
+      .filter(Boolean);
+  }
+
+  /**
+   * Resolve a channel by declared name, runtime id, or index.
+   * @param {string|number} nameOrIndex
+   * @returns {object|undefined}
+   */
+  _resolveChannel(nameOrIndex) {
+    const channels = this.props?.channels || [];
+    if (typeof nameOrIndex === 'number') {
+      return channels[nameOrIndex];
+    }
+    const index = (this.channelNames || []).indexOf(nameOrIndex);
+    if (index !== -1) {
+      return channels[index];
+    }
+    return channels.find((channel) => channel && channel.id === nameOrIndex);
+  }
+
+  /**
+   * Read a channel value, falling back to its default value.
+   * @param {string|number} nameOrIndex
+   * @returns {*}
+   */
+  value(nameOrIndex) {
+    const channel = this._resolveChannel(nameOrIndex);
+    const range = channel?.range;
+    return range?.value ?? range?.defaultValue;
+  }
+
+  /**
+   * Update a channel value and send it to the backend.
+   * @param {string|number} nameOrIndex
+   * @param {*} value
+   * @param {string} [gesture]
+   */
+  sendValue(nameOrIndex, value, gesture = 'complete') {
+    const channel = this._resolveChannel(nameOrIndex);
+    if (!channel) {
+      console.warn('CabbageWidget.sendValue: unknown channel', nameOrIndex);
+      return;
+    }
+    if (channel.range) {
+      channel.range.value = value;
+    }
+    if (channel.type === 'string') {
+      channel.stringValue = value;
+    }
+    Cabbage.sendControlData({ channel: channel.id, value, gesture });
+  }
+
+  /** Optional lifecycle hooks, overridden by widgets when needed. */
+  mount() { }
+  unmount() { }
 }

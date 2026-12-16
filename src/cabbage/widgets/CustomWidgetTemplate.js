@@ -2,7 +2,7 @@
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
 
-import { Cabbage } from "cabbage";
+import { Cabbage, CabbageWidget } from "cabbage";
 import { CabbageUtils } from "cabbage/utils.js";
 
 /**
@@ -22,30 +22,51 @@ import { CabbageUtils } from "cabbage/utils.js";
  * To create a new widget:
  * 1. Use the command "Cabbage: Create New Custom Widget" to scaffold this template
  * 2. Change the class name from CustomWidgetTemplate to your widget name
- * 3. Update the props object with your widget's default properties
- * 4. Implement getInnerHTML() to return your widget's HTML/SVG, or implement
- *    render() if the widget renders its own DOM in place
+ * 3. Put your widget-specific starting props in `static initialProps`
+ * 4. Implement render(changes) to create/update the widget's inner DOM
  * 5. Add any custom event listeners in mount() if needed
  * 6. If your widget receives value updates from Csound (via cabbageSetValue):
- *    - Access the value using: this.props.channels[0].range.value
- *    - Implement render() to redraw/rerender when the value changes
+ *    - Access the value using: this.props.channels[0].range.value or this.value('name')
+ *    - render(changes) is called after the props have been updated
  * 7. Update the JSDoc comments to reflect your widget's purpose
  * 8. Test in VS Code; plugin export copies the custom widgets the instrument uses
  *
- * The framework assigns this.vscode and this.widgetDiv, and manages the
- * wrapper's pointer-events in performance mode. It calls getInnerHTML() (if
- * present) once during insertion, mount(widgetDiv, mode) once to attach the
- * widget and its listeners, render() whenever the widget needs to redraw, and
- * unmount() when the instance is discarded.
+ * The framework assigns this.widgetDiv, supplies common props, installs the
+ * reactive proxy, and manages wrapper pointer-events. It calls
+ * mount(widgetDiv, mode) once to attach the widget and its listeners, render()
+ * whenever the widget needs to draw/update, and unmount() when it is discarded.
  */
-export class CustomWidgetTemplate {
+export class CustomWidgetTemplate extends CabbageWidget {
     /**
-     * Creates a new instance of the Custom Widget Template.
-     *
-     * Initializes default properties including bounds, channels, style, and widget-specific
-     * configuration. The props are wrapped with reactive proxies for automatic UI updates.
+     * Default widget properties. This must remain a JSON-compatible literal:
+     * quoted keys, double-quoted strings, no spreads or computed values.
      */
+    static initialProps = {
+            "bounds": {
+                "top": 0,
+                "left": 0,
+                "width": 100,
+                "height": 30
+            },
+            "channels": [{
+                "id": "customWidget",
+                "event": "valueChanged",
+                "range": {
+                    "min": 0,
+                    "max": 1,
+                    "value": 0,
+                    "defaultValue": 0
+                }
+            }],
+            "automatable": false,
+            "style": {
+                "opacity": 1,
+                "borderRadius": 4,
+                "backgroundColor": "#cccccc"
+            }
+        };
     constructor() {
+        super();
         /**
          * @typedef {Object} WidgetProps
          * @property {Object} bounds - Position and size of the widget
@@ -74,63 +95,26 @@ export class CustomWidgetTemplate {
         // The widgetManager updates channels[0].range.value when values arrive
         // from the backend via cabbageSetValue. Without it, value updates fail silently.
         /** @type {WidgetProps} */
-        this.props = {
-            "bounds": {
-                "top": 0,
-                "left": 0,
-                "width": 100,
-                "height": 30
-            },
-            "channels": [{
-                "id": "customWidget",
-                "event": "valueChanged",
-                "range": {
-                    "min": 0,
-                    "max": 1,
-                    "value": 0,
-                    "defaultValue": 0
-                }
-            }],
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
-            "automatable": false,
-            "type": "customWidget",
-
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
-
-            "style": {
-                "opacity": 1,
-                "borderRadius": 4,
-                "backgroundColor": "#cccccc"
-            }
-        };
-        this.vscode = null;
-
         /** @type {HTMLElement|null} The widget's DOM element */
         this.widgetDiv = null;
-
-        // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
 
     /**
-     * The mount() and render() hooks are optional.
+     * The mount(), render() and unmount() hooks are optional.
      *
-     * Implementing render() marks the widget as an "in-place renderer":
-     * the framework calls it instead of replacing innerHTML on updates. This is
-     * also the right hook for widgets that render with Preact, React, Web
-     * Components, or any other DOM-based renderer. When render() exists,
-     * getInnerHTML() may be omitted entirely.
+     * render(changes) owns the widget's inner DOM. It is called after
+     * insertion and whenever props change. `changes` is undefined for a full
+     * render, or an object such as { props: ['bounds', 'style'] } or
+     * { values: ['channelName'] }.
      *
-     * mount() is only for widgets that need one-time setup before the first
-     * render(), such as creating a <canvas> and its 2D context. The framework
-     * calls it once, after props are merged and after the wrapper is in the
-     * document, so this.widgetDiv and the final bounds are available.
+     * This is also the right hook for widgets that render with Preact, React,
+     * Web Components, or any other DOM-based renderer.
+     *
+     * mount() is only for one-time setup before the first render(), such as
+     * creating a <canvas> and its 2D context, or registering listeners. The
+     * framework calls it once, after props are merged and after the wrapper is
+     * in the document, so this.widgetDiv and the final bounds are available.
      */
 
     /*
@@ -146,7 +130,7 @@ export class CustomWidgetTemplate {
 
     /**
      * Resize the drawing surface and redraw from props. The framework calls
-     * this during insertion and whenever the widget needs to update in place.
+     * this during insertion and whenever the widget needs to update.
      *
      * this.widgetDiv is assigned by the framework before the first call, so
      * there is no need to look the wrapper up with CabbageUtils.getWidgetDiv().
@@ -154,8 +138,9 @@ export class CustomWidgetTemplate {
      * first render.
      *
      * @public
+     * @param {{props?: string[], values?: Array<string|number>}|undefined} changes
      */
-    // render() {
+    // render(changes) {
     //     const width = Number(this.props.bounds.width);
     //     const height = Number(this.props.bounds.height);
 
@@ -189,7 +174,7 @@ export class CustomWidgetTemplate {
      * Called once, after props are merged and the wrapper is in the form.
      * `mode` is either `'edit'` or `'performance'`. Register listeners only for
      * the modes in which they should run; the framework handles dragging in
-     * edit mode. `this.widgetDiv` and `this.vscode` are already assigned.
+     * edit mode. `this.widgetDiv` is already assigned.
      *
      * @param {HTMLElement} widgetDiv - The widget's wrapper element
      * @param {'edit'|'performance'} mode - The current Cabbage mode
@@ -200,7 +185,7 @@ export class CustomWidgetTemplate {
         }
 
         widgetDiv.addEventListener("pointerdown", (evt) => {
-            CabbageUtils.handleMouseDown(evt, this.props, this.parameterIndex, this.vscode);
+            CabbageUtils.handleMouseDown(evt, this.props, this.parameterIndex);
         });
     }
 
@@ -217,18 +202,12 @@ export class CustomWidgetTemplate {
     // }
 
     /**
-     * Generates the inner HTML for the widget.
+     * Creates the widget's inner DOM.
      *
-     * This method returns a simple SVG shape based on the style properties.
-     * Override this method to implement your widget's visual appearance.
-     *
-     * Optional when render() is implemented: widgets that render their
-     * own DOM can omit this method and let render() create the content.
-     *
-     * @returns {string} The HTML/SVG markup for the widget
+     * @param {{props?: string[], values?: Array<string|number>}|undefined} changes
      */
-    getInnerHTML() {
-        return `
+    render(changes) {
+        this.widgetDiv.innerHTML = `
             <div style="position: relative; width: 100%; height: 100%; opacity: ${this.props.style.opacity}; display: ${this.props.visible ? 'block' : 'none'};">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.props.bounds.width} ${this.props.bounds.height}" width="100%" height="100%" preserveAspectRatio="none"
                      style="position: absolute; top: 0; left: 0;">

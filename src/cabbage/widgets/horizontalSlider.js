@@ -2,16 +2,15 @@
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
 
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { CabbageUtils, CabbageColours } from "../utils.js";
 import { getCabbageMode } from "../sharedState.js";
 
 /**
  * Horizontal Slider class
  */
-export class HorizontalSlider {
-  constructor() {
-    this.props = {
+export class HorizontalSlider extends CabbageWidget {
+  static initialProps = {
       "bounds": {
         "top": 10,
         "left": 10,
@@ -26,17 +25,9 @@ export class HorizontalSlider {
         }
       ],
       "value": null,
-      "zIndex": 0,
-      "type": "horizontalSlider",
-      "visible": true,
       "popup": false,
-      "active": true,
       "automatable": true,
 
-      "persistence": {
-        "preset": true,
-        "session": true
-      },
 
       "label": {
         "text": "",
@@ -82,6 +73,8 @@ export class HorizontalSlider {
         }
       }
     };
+  constructor() {
+    super();
 
     this.parameterIndex = 0;
     this.moveListener = this.pointerMove.bind(this);
@@ -93,7 +86,6 @@ export class HorizontalSlider {
     this.isMouseDown = false;
     this.decimalPlaces = 0;
     // Wrap props with reactive proxy to manage visible/active and cleanup
-    this.props = CabbageUtils.createReactiveProps(this, this.props);
   }
 
   pointerUp(evt) {
@@ -191,7 +183,7 @@ export class HorizontalSlider {
         skewedValue = Math.round(skewedValue / range.increment) * range.increment;
 
         this.props.channels[0].range.value = skewedValue;
-        CabbageUtils.updateInnerHTML(this.props, this);
+        this.render();
 
         // Send denormalized value directly to backend
         const valueToSend = skewedValue;
@@ -370,7 +362,7 @@ export class HorizontalSlider {
     this.props.channels[0].range.value = skewedValue;
 
     // Update the slider appearance
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
 
     // Send denormalized value directly to backend
     const valueToSend = skewedValue;
@@ -403,7 +395,7 @@ export class HorizontalSlider {
 
     // Reset channel value and refresh the display
     this.props.channels[0].range.value = defaultValue;
-    CabbageUtils.updateInnerHTML(this.props, this);
+    this.render();
 
     // Notify backend of the discrete change
     Cabbage.sendControlData({
@@ -432,7 +424,7 @@ export class HorizontalSlider {
         const linearValue = this.getLinearValue(inputValue);
         const linearNormalized = (linearValue - range.min) / (range.max - range.min);
 
-        CabbageUtils.updateInnerHTML(this.props, this);
+        this.render();
         const widgetDiv = CabbageUtils.getWidgetDiv(this.props);
         widgetDiv.querySelector('input').focus();
 
@@ -450,14 +442,14 @@ export class HorizontalSlider {
     }
   }
 
-  getInnerHTML() {
+  toHTML() {
     const range = CabbageUtils.getChannelRange(this.props, 0);
     const currentValue = this.props.channels[0].range.value ?? range.defaultValue;
 
     // Ensure currentValue is valid
     if (isNaN(currentValue) || currentValue === null || currentValue === undefined) {
       this.props.channels[0].range.value = range.defaultValue;
-      return this.getInnerHTML();
+      return this.toHTML();
     }
 
     const popup = document.getElementById('popupValue');
@@ -544,6 +536,9 @@ export class HorizontalSlider {
         ${valueTextElement}
       </svg>
     `;
+  }
+  render() {
+    this.widgetDiv.innerHTML = this.toHTML();
   }
 
   // Helper methods for skew functionality

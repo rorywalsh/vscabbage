@@ -2,15 +2,14 @@
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
 
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { CabbageUtils, CabbageColours } from "../utils.js";
 
 /**
  * Horizontal Range Slider class
  */
-export class XyPad {
-    constructor() {
-        this.props = {
+export class XyPad extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 10,
                 "left": 10,
@@ -22,17 +21,9 @@ export class XyPad {
                 { "id": "rangeY", "event": "mouseDragY", "range": { "min": 0, "max": 1, "defaultValue": 0.5, "skew": 1, "increment": 0.001 } }
             ],
             "value": null,
-            "visible": true,
-            "active": true,
             "popup": true,
             "automatable": true,
-            "type": "xyPad",
-            "zIndex": 0,
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -62,13 +53,14 @@ export class XyPad {
             "valuePrefix": "",
             "valuePostfix": ""
         };
+    constructor() {
+        super();
 
         this.parameterIndex = 0;
         this.moveListener = this.pointerMove.bind(this);
         this.upListener = this.pointerUp.bind(this);
         this.vscode = null;
         // Wrap props with reactive proxy to handle active/visible toggling and cleanup
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
         this.isMouseDown = false;
         this.decimalPlaces = 0;
         this.ballX = 0.5; // Normalized position [0,1]
@@ -397,7 +389,7 @@ export class XyPad {
         }
     }
 
-    getInnerHTML() {
+    toHTML() {
         const padWidth = this.props.bounds.width;
         const padHeight = this.props.bounds.height;
         const strokeWidth = this.props.style.borderWidth;
@@ -579,6 +571,9 @@ export class XyPad {
 
         html += `</div>`;
         return html;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
     mount(widgetDiv, mode) {

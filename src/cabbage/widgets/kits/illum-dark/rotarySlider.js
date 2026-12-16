@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // Illum kit — rotary slider.
 // Overrides the built-in `rotarySlider` type; the .csd keeps "type": "rotarySlider".
 
@@ -228,9 +229,8 @@ const STYLES = `
 }
 `;
 
-export class IllumRotarySlider {
-    constructor() {
-        this.props = {
+export class IllumRotarySlider extends CabbageWidget {
+    static initialProps = {
             ...baseProps("rotarySlider", {
                 bounds: { top: 10, left: 10, width: 90, height: 140 },
                 channels: [{
@@ -246,8 +246,9 @@ export class IllumRotarySlider {
                     color: sliderColors(),
                 },
             }),
-            "type": "rotarySlider",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -261,10 +262,9 @@ export class IllumRotarySlider {
             'style.fontFamily', 'style.fontSize', 'style.fontColor', 'style.textAlign', 'style.backgroundColor',
             'knobScale',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("illum-rotary-styles", STYLES);
 
         const range = getRange(this.props);
@@ -309,6 +309,9 @@ export class IllumRotarySlider {
                 ${label}
                 ${valueText}
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

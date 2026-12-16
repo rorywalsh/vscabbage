@@ -10,9 +10,7 @@ import { Cabbage } from "../cabbage.js";
   * Info Button for opening URLs or files @extends Button
   */
 export class InfoButton extends Button {
-    constructor() {
-        super();
-        this.props = {
+    static initialProps = {
             "bounds": {
                 "top": 10,
                 "left": 10,
@@ -21,12 +19,8 @@ export class InfoButton extends Button {
             },
             "channels": [{ "id": "infoButton", "event": "valueChanged" }],
             "value": null,
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
             "automatable": false,
             "radioGroup": -1,
-            "type": "infoButton",
 
             "style": {
                 "opacity": 1,
@@ -67,13 +61,14 @@ export class InfoButton extends Button {
             "file": "",
             "url": ""
         };
+    constructor() {
+        super();
 
         this.vscode = null;
         this.isMouseDown = false;
         this.isMouseInside = false;
         this.parameterIndex = 0;
         // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     pointerDown(evt) {
@@ -92,7 +87,7 @@ export class InfoButton extends Button {
             console.warn("Cabbage: InfoButton has no url or file property set");
         }
 
-        CabbageUtils.updateInnerHTML(this.props, this);
+        this.render();
     }
 
 }

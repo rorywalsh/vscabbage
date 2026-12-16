@@ -1,3 +1,4 @@
+import { CabbageWidget } from "cabbage";
 // June kit — button.
 // Overrides the built-in `button` type with the June indicator-button look.
 
@@ -102,9 +103,8 @@ const STYLES = `
 }
 `;
 
-export class JuneButton {
-    constructor() {
-        this.props = {
+export class JuneButton extends CabbageWidget {
+    static initialProps = {
             ...baseProps("button", {
                 bounds: { top: 10, left: 10, width: 90, height: 80 },
                 channels: [{
@@ -120,8 +120,9 @@ export class JuneButton {
                     color: toggleColors(),
                 },
             }),
-            "type": "button",
         };
+    constructor() {
+        super();
         this.vscode = null;
         this.parameterIndex = 0;
         this.widgetDiv = null;
@@ -134,7 +135,6 @@ export class JuneButton {
             'style.on', 'style.off', 'style.hover', 'style.active',
             'style.thumb', 'style.track', 'style.shadow', 'style.label', 'style.valueText',
         ];
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
     labelText(isOn) {
@@ -148,7 +148,7 @@ export class JuneButton {
         return "";
     }
 
-    getInnerHTML() {
+    toHTML() {
         ensureStyles("june-button-styles", STYLES);
 
         const range = getRange(this.props, 0, "click");
@@ -171,6 +171,9 @@ export class JuneButton {
                     ${label}
                 </button>
             </div>`;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 
 

@@ -94,6 +94,16 @@ describe('widget mount smoke tests', () => {
         widgetTypesModule = await loadWebviewModule('src/cabbage/widgetTypes.js');
     });
 
+    beforeEach(() => {
+        // Root-level hooks in other suites replace the jsdom globals between
+        // tests, so re-apply the canvas stub for the current window.
+        const getContext = function () {
+            return fakeContext();
+        };
+        (HTMLCanvasElement.prototype as any).getContext = getContext;
+        ((document.defaultView as any).HTMLCanvasElement.prototype as any).getContext = getContext;
+    });
+
     after(() => {
         HTMLCanvasElement.prototype.getContext = originalGetContext;
         if (originalRaf === undefined) {
@@ -122,8 +132,18 @@ describe('widget mount smoke tests', () => {
                     const widget = new WidgetClass();
                     widget.widgetDiv = div;
                     widget.vscode = null;
+                    widget.props.type = type;
+                    widget.props.visible ??= true;
+                    widget.props.active ??= true;
+                    widget.props.zIndex ??= 0;
+                    for (const channel of widget.props.channels || []) {
+                        channel.range ??= { min: 0, max: 1, value: 0, defaultValue: 0, increment: 1 };
+                    }
                     if (typeof widget.mount === 'function') {
                         widget.mount(div, mode);
+                    }
+                    if (type !== 'form' && typeof widget.render === 'function') {
+                        widget.render();
                     }
                     if (typeof widget.unmount === 'function') {
                         widget.unmount();
@@ -167,8 +187,18 @@ describe('widget mount smoke tests', () => {
                     const widget = new WidgetClass();
                     widget.widgetDiv = div;
                     widget.vscode = null;
+                    widget.props.type ??= path.basename(file, '.js');
+                    widget.props.visible ??= true;
+                    widget.props.active ??= true;
+                    widget.props.zIndex ??= 0;
+                    for (const channel of widget.props.channels || []) {
+                        channel.range ??= { min: 0, max: 1, value: 0, defaultValue: 0, increment: 1 };
+                    }
                     if (typeof widget.mount === 'function') {
                         widget.mount(div, mode);
+                    }
+                    if (typeof widget.render === 'function') {
+                        widget.render();
                     }
                     if (typeof widget.unmount === 'function') {
                         widget.unmount();

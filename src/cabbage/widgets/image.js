@@ -2,15 +2,14 @@
 // Copyright (c) 2024 Rory Walsh
 // See the LICENSE file for details.
 
-import { Cabbage } from "../cabbage.js";
+import { Cabbage, CabbageWidget } from "../cabbage.js";
 import { CabbageUtils, CabbageColours } from "../utils.js";
 import { getCabbageMode } from "../sharedState.js";
 /**
  * Label class
  */
-export class Image {
-    constructor() {
-        this.props = {
+export class Image extends CabbageWidget {
+    static initialProps = {
             "bounds": {
                 "top": 0,
                 "left": 0,
@@ -25,16 +24,8 @@ export class Image {
                 }
             ],
             "value": 0,
-            "zIndex": 0,
-            "visible": true,
-            "active": true,
             "automatable": false,
-            "type": "image",
 
-            "persistence": {
-                "preset": true,
-                "session": true
-            },
 
             "style": {
                 "opacity": 1,
@@ -64,10 +55,11 @@ export class Image {
             "parameterIndex": -1,
             "children": []
         };
+    constructor() {
+        super();
 
         this.vscode = null;
         // Wrap props with reactive proxy to unify visible/active handling
-        this.props = CabbageUtils.createReactiveProps(this, this.props);
     }
 
 
@@ -96,7 +88,7 @@ export class Image {
         });
     }
 
-    getInnerHTML() {
+    toHTML() {
         const outlineOffset = this.props.style.borderWidth / 2;
         const rotationDegrees = this.props.rotate.radians * (180 / Math.PI);
         const transformOriginX = this.props.rotate.x + this.props.bounds.left;
@@ -159,5 +151,8 @@ export class Image {
                   stroke="${this.props.style.borderColor}" stroke-width="${this.props.style.borderWidth}" pointer-events="${pointerEvents}"></rect>
         </svg>
     `;
+    }
+    render() {
+        this.widgetDiv.innerHTML = this.toHTML();
     }
 }
