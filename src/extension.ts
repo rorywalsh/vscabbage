@@ -434,6 +434,10 @@ export async function activate(context: vscode.ExtensionContext):
                 panel.webview.postMessage({ command: 'vuMeterReadouts', show });
             }
         }
+        if (event.affectsConfiguration('cabbage.pathToCabbageProBinary') ||
+            event.affectsConfiguration('cabbage.proPluginsEnabled')) {
+            Settings.updateProContext();
+        }
     }));
 
     // Note: intentionally do not reveal the output channel here. Opening it on
@@ -699,11 +703,7 @@ export async function activate(context: vscode.ExtensionContext):
     }
 
     // Check if pro binaries are configured and set context
-    const config = vscode.workspace.getConfiguration('cabbage');
-    const proBinaryPath = config.get<string>('pathToCabbageProBinary') || '';
-    if (proBinaryPath !== '') {
-        vscode.commands.executeCommand('setContext', 'cabbage.proEnabled', true);
-    }
+    Settings.updateProContext();
 
     context.subscriptions.push(vscode.commands.registerCommand(
         'cabbage.expandCabbageJSON', Commands.expandCabbageJSON));

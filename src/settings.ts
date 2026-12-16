@@ -1084,6 +1084,20 @@ export class Settings {
         }
     }
 
+    /**
+     * Sync the Pro context keys used by package.json `enablement` and `when`
+     * clauses with the current settings. VS Code does not expose configuration
+     * values as context keys automatically, so both keys must be set here.
+     */
+    static async updateProContext(): Promise<void> {
+        const config = vscode.workspace.getConfiguration('cabbage');
+        const proBinaryPath = (config.get<string>('pathToCabbageProBinary') || '').trim();
+        const proPluginsEnabled = config.get<boolean>('proPluginsEnabled', true);
+
+        await vscode.commands.executeCommand('setContext', 'cabbage.proEnabled', proBinaryPath !== '');
+        await vscode.commands.executeCommand('setContext', 'cabbage.proPluginsEnabled', proPluginsEnabled);
+    }
+
     static async setupCabbageProBinaries() {
         const config = vscode.workspace.getConfiguration('cabbage');
         const currentPath = config.get<string>('pathToCabbageProBinary', '');
@@ -1113,7 +1127,7 @@ export class Settings {
             await config.update('pathToCabbageProBinary', selectedPath, vscode.ConfigurationTarget.Global);
 
             // Set context to enable pro commands
-            vscode.commands.executeCommand('setContext', 'cabbage.proEnabled', true);
+            await Settings.updateProContext();
 
             vscode.window.showInformationMessage('CabbagePro binaries configured successfully! Pro export commands are now available.');
         }
