@@ -50,6 +50,20 @@ function getPackageConfig(root: any, formWidget?: any): any {
     return undefined;
 }
 
+/**
+ * Resolve the pluginId from the root of the Cabbage JSON object, falling back
+ * to the form widget for older documents that stored it there.
+ */
+function getPluginId(root: any, formWidget?: any): string | undefined {
+    if (root && !Array.isArray(root) && typeof root === 'object' && typeof root.pluginId === 'string' && root.pluginId.trim()) {
+        return root.pluginId;
+    }
+    if (formWidget && typeof formWidget.pluginId === 'string' && formWidget.pluginId.trim()) {
+        return formWidget.pluginId;
+    }
+    return undefined;
+}
+
 export let cabbageStatusBarItem: vscode.StatusBarItem;
 let cabbageStatusBarRunning = false;
 import fs from 'fs';
@@ -3718,12 +3732,12 @@ include $(SYSTEM_FILES_DIR)/Makefile
                 }
 
                 const formWidget = cabbageWidgets.find((widget: any) => widget.type === 'form');
-                if (!formWidget || !formWidget.pluginId) {
-                    vscode.window.showErrorMessage('No pluginId found in form widget. Required for encryption.');
+                const pluginId = getPluginId(parsedCabbage.root, formWidget);
+                if (!pluginId) {
+                    vscode.window.showErrorMessage('No pluginId found at the root of the Cabbage section. Required for encryption.');
                     return;
                 }
 
-                const pluginId = formWidget.pluginId;
                 this.vscodeOutputChannel.appendLine(`Export Pro: Using pluginId for encryption: ${pluginId}`);
 
                 // Call cabbagepro-cli export to create encrypted .cabz archive
@@ -5178,23 +5192,24 @@ i2 5 z
                         return;
                     }
 
+                    let parsedCabbage;
                     let cabbageWidgets;
                     try {
-                        const parsed = parseCabbageJSON(cabbageContent);
-                        cabbageWidgets = parsed.widgets;
+                        parsedCabbage = parseCabbageJSON(cabbageContent);
+                        cabbageWidgets = parsedCabbage.widgets;
                     } catch (error) {
                         vscode.window.showErrorMessage('Failed to parse Cabbage JSON content');
                         return;
                     }
 
-                    // Find the form widget which should contain the pluginId
+                    // pluginId is normally at the root of the Cabbage JSON; accept
+                    // the form widget as a fallback for older documents.
                     const formWidget = cabbageWidgets.find((widget: any) => widget.type === 'form');
-                    if (!formWidget || !formWidget.pluginId) {
-                        vscode.window.showErrorMessage('No pluginId found in the form widget. Please ensure your Cabbage section contains a form with a pluginId field.');
+                    const pluginId = getPluginId(parsedCabbage.root, formWidget);
+                    if (!pluginId) {
+                        vscode.window.showErrorMessage('No pluginId found at the root of the Cabbage section. Please ensure your Cabbage section contains a top-level pluginId field.');
                         return;
                     }
-
-                    const pluginId = formWidget.pluginId;
 
                     // Validate that pluginId is exactly 4 characters (AU subtype requirement)
                     if (pluginId.length !== 4) {
