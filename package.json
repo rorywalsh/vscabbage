@@ -636,25 +636,25 @@
     "@types/vscode": "^1.88.0",
     "@types/ws": "^8.18.2",
     "@types/xml2js": "^0.4.14",
-    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
     "@typescript-eslint/parser": "^8.71.1",
-    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-cli": "^0.0.16",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
-    "eslint": "^10.16.0",
-    "jsdom": "^31.0.1",
+    "eslint": "^10.17.0",
+    "jsdom": "^31.3.0",
     "ts-loader": "^9.6.2",
     "typescript": "^6.0.3",
     "webpack": "^5.113.0",
-    "webpack-cli": "^7.3.1"
+    "webpack-cli": "^7.3.3"
   },
   "dependencies": {
     "fracturedjsonjs": "^5.1.0",
     "get-port": "^7.2.0",
     "interactjs": "^1.10.29",
     "jsonc-parser": "^3.3.1",
-    "ws": "^8.23.1",
+    "ws": "^8.23.2",
     "xml2js": "^0.6.2"
   },
   "optionalDependencies": {
