@@ -7,6 +7,12 @@ import { Commands } from './commands';
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
+import {
+    CabbageSettings,
+    getJsSourceDirs,
+    normalizeCabbageSettings,
+    parseCabbageSettingsJson,
+} from './utils/cabbageSettings';
 
 export class Settings {
 
@@ -45,24 +51,6 @@ export class Settings {
             }
         }
     }
-
-    private static getDefaultSettings() {
-        return `
-    {
-        "currentConfig": {
-            "audio": {},
-            "jsSourceDir": ["${Settings.getPathJsSourceDir()}"],
-            "midi": {}
-        },
-        "systemAudioMidiIOListing": {
-            "audioDrivers": "",
-            "audioInputDevices": {},
-            "audioOutputDevices": {},
-            "midiInputDevices": {},
-            "midiOutputDevices": {}
-        }
-    }`;
-    };
 
     static getPathJsSourceDir(): string {
         const extension = vscode.extensions.getExtension('cabbageaudio.vscabbage');
@@ -321,16 +309,62 @@ export class Settings {
         }
     }
 
-    static async getCabbageSettings() {
+    /**
+     * Backs up a corrupt settings file before it is replaced with defaults so
+     * nothing already present on disk is lost silently.
+     */
+    private static async backupCorruptedSettings(settingsPath: string, rawData: Uint8Array): Promise<void> {
+        const now = new Date();
+        const pad = (value: number) => String(value).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-`
+            + `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+        let backupPath = `${settingsPath}.broken-${stamp}`;
+        for (let suffix = 1; suffix < 100; suffix++) {
+            try {
+                await vscode.workspace.fs.stat(vscode.Uri.file(backupPath));
+                backupPath = `${settingsPath}.broken-${stamp}-${suffix}`;
+            } catch {
+                break;
+            }
+        }
+        try {
+            await vscode.workspace.fs.writeFile(vscode.Uri.file(backupPath), rawData);
+            Commands.getOutputChannel().appendLine(
+                `Cabbage: Backed up corrupt settings file to ${backupPath}`);
+        } catch (backupError) {
+            console.warn('Cabbage: Could not back up corrupt settings file:', backupError);
+        }
+    }
+
+    static async getCabbageSettings(): Promise<CabbageSettings> {
         const settingsPath = Settings.getCabbageSettingsFilePath();
         await Settings.migrateLegacyWindowsSettingsFileIfNeeded(settingsPath);
         const fileUri = vscode.Uri.file(settingsPath);
+        const defaultSettings = () => normalizeCabbageSettings(
+            undefined,
+            Settings.getPathJsSourceDir(),
+        );
 
         try {
             // Try to read the settings file
             const fileData = await vscode.workspace.fs.readFile(fileUri);
             const fileContent = new TextDecoder('utf-8').decode(fileData);
-            return JSON.parse(fileContent); // Return the parsed JSON content if file exists
+            const parsed = parseCabbageSettingsJson(fileContent, Settings.getPathJsSourceDir());
+            if (parsed.error) {
+                // The backend can leave a truncated file if a write fails part
+                // way through. Keep a copy, then replace it with valid defaults
+                // so commands such as Pro export keep working.
+                console.error('Cabbage: Settings file is corrupt:', parsed.error);
+                await Settings.backupCorruptedSettings(settingsPath, fileData);
+                try {
+                    const repaired = new TextEncoder().encode(JSON.stringify(parsed.settings, null, 4));
+                    await vscode.workspace.fs.writeFile(fileUri, repaired);
+                } catch (repairError) {
+                    console.error('Cabbage: Error repairing settings file:', repairError);
+                }
+                return parsed.settings;
+            }
+            return parsed.settings;
         } catch (error) {
             if (error instanceof Error && (error as any).code === 'FileNotFound') {
 
@@ -344,9 +378,10 @@ export class Settings {
 
                 // Write default settings to the new file
                 try {
-                    const fileContent = new TextEncoder().encode(Settings.getDefaultSettings());
+                    const defaults = defaultSettings();
+                    const fileContent = new TextEncoder().encode(JSON.stringify(defaults, null, 4));
                     await vscode.workspace.fs.writeFile(fileUri, fileContent);
-                    return JSON.parse(Settings.getDefaultSettings()); // Return the default settings as JSON
+                    return defaults;
                 } catch (writeError) {
                     console.error('Cabbage: Error writing default settings to file:', writeError);
                 }
@@ -355,7 +390,8 @@ export class Settings {
             }
         }
 
-        return {}; // Return empty object if file cannot be read or created
+        // Never return a bare object: callers expect the standard sections.
+        return defaultSettings();
     }
 
     static async setCabbageSettings(newSettings: object) {
@@ -380,21 +416,21 @@ export class Settings {
         const config = vscode.workspace.getConfiguration('cabbage');
         // Retrieve the current settings from your configuration file
         let settings = await Settings.getCabbageSettings();
-        let currentDevice = settings['currentConfig']['audio']['outputDevice'];
+        const audioConfig = settings.currentConfig.audio;
+        let currentDevice = audioConfig?.['outputDevice'];
+        const audioOutputDevices = settings.systemAudioMidiIOListing?.audioOutputDevices || {};
 
-        const audioOutputDevices = settings['systemAudioMidiIOListing']['audioOutputDevices'];
-
-        if (!audioOutputDevices.hasOwnProperty(currentDevice)) {
+        if (!currentDevice || !Object.prototype.hasOwnProperty.call(audioOutputDevices, currentDevice)) {
             vscode.window.showErrorMessage('The current device is not available. Please try another device.');
             return;
         }
 
-        if (!audioOutputDevices[currentDevice].hasOwnProperty('sampleRates')) {
+        if (!Object.prototype.hasOwnProperty.call(audioOutputDevices[currentDevice] || {}, 'sampleRates')) {
             vscode.window.showErrorMessage('No sampling rates available for the current device. Please try another device.');
             return;
         }
         // Get the list of available sampling rates for the current device
-        let samplingRates = settings['systemAudioMidiIOListing']['audioOutputDevices'][currentDevice]['sampleRates'];
+        let samplingRates = audioOutputDevices[currentDevice]['sampleRates'];
         // Show available sample rates in a drop-down (QuickPick)
         const selectedRateStr = await vscode.window.showQuickPick(
             samplingRates.map((rate: { toString: () => any; }) => rate.toString()), // Convert to string for display
@@ -408,7 +444,7 @@ export class Settings {
             if (!isNaN(selectedRate)) { // Ensure the selected rate is a valid number
                 await config.update('audioSampleRate', selectedRate, vscode.ConfigurationTarget.Global);
                 vscode.window.showInformationMessage(`Sampling rate updated to: ${selectedRate}`);
-                settings['currentConfig']['audio']['sr'] = selectedRate;
+                settings.currentConfig.audio.sr = selectedRate;
                 await Settings.setCabbageSettings(settings);
             } else {
                 vscode.window.showErrorMessage('Invalid sampling rate selected.');
@@ -442,7 +478,7 @@ export class Settings {
         if (selectedBufferSize) {
             await config.update('audioBufferSize', selectedBufferSize, vscode.ConfigurationTarget.Global);
             vscode.window.showInformationMessage(`Buffer size updated to: ${selectedBufferSize}`);
-            settings['currentConfig']['audio']['bufferSize'] = parseInt(selectedBufferSize);
+            settings.currentConfig.audio.bufferSize = parseInt(selectedBufferSize);
             await Settings.setCabbageSettings(settings);
         } else {
             vscode.window.showWarningMessage('No buffer size selected.');
@@ -454,7 +490,11 @@ export class Settings {
         let settings = await Settings.getCabbageSettings();
 
         if (os.platform() === 'win32') {
-            const drivers = settings.systemAudioMidiIOListing.audioDrivers; // Now correctly treated as an array
+            const drivers = settings.systemAudioMidiIOListing?.audioDrivers;
+            if (!Array.isArray(drivers)) {
+                vscode.window.showWarningMessage('No audio drivers available.');
+                return;
+            }
 
             const selectedDriver = await vscode.window.showQuickPick(
                 drivers, // Directly pass the array as it's already a list of strings
@@ -467,7 +507,7 @@ export class Settings {
                 await config.update(`audioDriver`, selectedIndex, vscode.ConfigurationTarget.Global);
                 vscode.window.showInformationMessage(`Selected driver index: ${selectedIndex}`);
 
-                settings['currentConfig']['audio']['driver'] = selectedIndex;
+                settings.currentConfig.audio.driver = selectedIndex;
                 await Settings.setCabbageSettings(settings);
             } else {
                 vscode.window.showWarningMessage(`No driver selected.`);
@@ -484,7 +524,10 @@ export class Settings {
         let settings = await Settings.getCabbageSettings();
 
         // Get the list of available devices based on the type (input or output)
-        const devices = Object.keys(type === 'output' ? settings.systemAudioMidiIOListing.audioOutputDevices : settings.systemAudioMidiIOListing.audioInputDevices);
+        const listing = settings.systemAudioMidiIOListing || ({} as any);
+        const devices = Object.keys(type === 'output'
+            ? (listing.audioOutputDevices || {})
+            : (listing.audioInputDevices || {}));
 
         // Show available devices in a drop-down (QuickPick)
         const selectedDevice = await vscode.window.showQuickPick(
@@ -496,7 +539,7 @@ export class Settings {
         if (selectedDevice) {
             await config.update(`audio${type.charAt(0).toUpperCase() + type.slice(1)}Device`, selectedDevice, vscode.ConfigurationTarget.Global);
             vscode.window.showInformationMessage(`Selected ${type} device: ${selectedDevice}`);
-            settings['currentConfig']['audio'][`${type}Device`] = selectedDevice;
+            settings.currentConfig.audio[`${type}Device`] = selectedDevice;
             await Settings.setCabbageSettings(settings);
         } else {
             vscode.window.showWarningMessage(`No ${type} device selected.`);
@@ -542,15 +585,7 @@ export class Settings {
             if (!newPath) return;
 
             // Normalise existing jsSourceDir into an array
-            const current = settings['currentConfig']['jsSourceDir'];
-            let dirs: string[] = [];
-            if (Array.isArray(current)) {
-                dirs = current as string[];
-            } else if (typeof current === 'string' && current.length > 0) {
-                dirs = [current as string];
-            } else {
-                dirs = [];
-            }
+            let dirs: string[] = getJsSourceDirs(settings);
 
             // Replace the primary source dir (first entry) with the new path.
             // Any additional custom widget directories are preserved.
@@ -562,7 +597,7 @@ export class Settings {
 
             dirs = [...new Set(dirs)];
 
-            settings['currentConfig']['jsSourceDir'] = dirs;
+            settings.currentConfig.jsSourceDir = dirs;
             await Settings.setCabbageSettings(settings);
         }
 
@@ -580,15 +615,7 @@ export class Settings {
                 const defPath = Settings.getPathJsSourceDir();
 
                 // Normalize existing jsSourceDir into an array
-                const current = settings['currentConfig']['jsSourceDir'];
-                let dirs: string[] = [];
-                if (Array.isArray(current)) {
-                    dirs = current as string[];
-                } else if (typeof current === 'string' && current.length > 0) {
-                    dirs = [current as string];
-                } else {
-                    dirs = [];
-                }
+                const dirs: string[] = getJsSourceDirs(settings);
 
                 // Determine the primary source dir: keep the current first entry
                 // if it exists, otherwise use the default extension path.
@@ -603,7 +630,7 @@ export class Settings {
 
                 // If the VS Code setting was reset to empty, this will result in
                 // only the default path being kept. Persist the new settings.
-                settings['currentConfig']['jsSourceDir'] = newDirs;
+                settings.currentConfig.jsSourceDir = newDirs;
                 await Settings.setCabbageSettings(settings);
 
                 // Trigger a backend rescan so the change takes effect immediately
@@ -814,15 +841,7 @@ export class Settings {
             n = path.normalize(n).replace(/[/\\]+$/, '');
             return (process.platform === 'win32' || process.platform === 'darwin') ? n.toLowerCase() : n;
         };
-        const current = settings['currentConfig']['jsSourceDir'];
-        let dirs: string[] = [];
-        if (Array.isArray(current)) {
-            dirs = current as string[];
-        } else if (typeof current === 'string' && current.length > 0) {
-            dirs = [current as string];
-        } else {
-            dirs = [];
-        }
+        let dirs: string[] = getJsSourceDirs(settings);
 
         // Migrate any legacy entries that point inside the structure
         // (e.g. `.../cabbage`) up to the normalized root.
@@ -838,7 +857,7 @@ export class Settings {
         // Deduplicate (keep first occurrence)
         dirs = dirs.filter((d, i) => dirs.findIndex(o => normKey(o) === normKey(d)) === i);
 
-        settings['currentConfig']['jsSourceDir'] = dirs;
+        settings.currentConfig.jsSourceDir = dirs;
         await Settings.setCabbageSettings(settings);
 
         // Also update VS Code settings for visibility
@@ -872,8 +891,7 @@ export class Settings {
         // Load settings and extract js source directories
         const settings = await Settings.getCabbageSettings();
         const defPath = Settings.getPathJsSourceDir();
-        const jsSource = settings['currentConfig']['jsSourceDir'];
-        const dirs: string[] = Array.isArray(jsSource) ? jsSource as string[] : (typeof jsSource === 'string' && jsSource.length > 0) ? [jsSource as string] : [];
+        const dirs: string[] = getJsSourceDirs(settings);
 
         // Custom directories are those not equal to the default extension src path
         // (normalized: legacy entries pointing inside the structure collapse
@@ -1007,15 +1025,7 @@ export class Settings {
             const fsPath = selectedPath[0].fsPath;
 
             // Normalise existing jsSourceDir into an array
-            const current = settings['currentConfig']['jsSourceDir'];
-            let dirs: string[] = [];
-            if (Array.isArray(current)) {
-                dirs = current as string[];
-            } else if (typeof current === 'string' && current.length > 0) {
-                dirs = [current as string];
-            } else {
-                dirs = [];
-            }
+            let dirs: string[] = getJsSourceDirs(settings);
 
             // Replace the primary source dir (first entry) with the selected path.
             // Any additional custom widget directories are preserved.
@@ -1028,7 +1038,7 @@ export class Settings {
             // Remove duplicates (in case selected path was already in the list)
             dirs = [...new Set(dirs)];
 
-            settings['currentConfig']['jsSourceDir'] = dirs;
+            settings.currentConfig.jsSourceDir = dirs;
             await Settings.setCabbageSettings(settings);
 
             // Trigger a backend rescan
@@ -1184,9 +1194,10 @@ export class Settings {
         }
 
         // Get the list of available MIDI devices based on the type
+        const listing = settings.systemAudioMidiIOListing || ({} as any);
         const midiDevices = Object.keys(type === 'output'
-            ? settings.systemAudioMidiIOListing.midiOutputDevices
-            : settings.systemAudioMidiIOListing.midiInputDevices || {});
+            ? (listing.midiOutputDevices || {})
+            : (listing.midiInputDevices || {}));
 
         // Check if there are any MIDI devices available
         if (midiDevices.length === 0) {
@@ -1204,7 +1215,7 @@ export class Settings {
         if (selectedMidiDevice) {
             await config.update(`midi${type.charAt(0).toUpperCase() + type.slice(1)}Device`, selectedMidiDevice, vscode.ConfigurationTarget.Global);
             vscode.window.showInformationMessage(`Selected MIDI ${type} device: ${selectedMidiDevice}`);
-            settings['currentConfig']['midi'][`${type}Device`] = selectedMidiDevice;
+            settings.currentConfig.midi[`${type}Device`] = selectedMidiDevice;
             await Settings.setCabbageSettings(settings);
         } else {
             vscode.window.showWarningMessage(`No MIDI ${type} device selected.`);

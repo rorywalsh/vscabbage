@@ -59,6 +59,7 @@ import { reorderWidgets } from './utils/widgetSorter';
 import { convertCabbage2ToCabbage3 } from './utils/cabbage2converter';
 import { isCompatibleArch, readBinaryArch } from './utils/binaryArch';
 import { readGlibcRequirements } from './utils/elfGlibc';
+import { getJsSourceDirs } from './utils/cabbageSettings';
 import { ensurePluginExtension, pluginNameFromPath } from './utils/pluginExportPath';
 import { normalizePackageIncludeEntry, packageIncludeBase } from './utils/packageInclude';
 import { runAllChecks, formatReport, summarize, ValidationEnv, PluginBinarySpec } from './validateInstallation';
@@ -2249,11 +2250,10 @@ export class Commands {
      */
     static async setCabbageSrcDirectoryIfEmpty() {
         let settings = await Settings.getCabbageSettings();
-        const current = settings["currentConfig"]["jsSourceDir"];
-        const isEmpty = (Array.isArray(current) && current.length === 0) || (typeof current === 'string' && current.length === 0) || (typeof current === 'undefined');
-        if (isEmpty) {
+        const dirs = getJsSourceDirs(settings);
+        if (dirs.length === 0) {
             const newPath = Settings.getPathJsSourceDir();
-            settings['currentConfig']['jsSourceDir'] = newPath ? [newPath] : [];
+            settings.currentConfig.jsSourceDir = newPath ? [newPath] : [];
             await Settings.setCabbageSettings(settings);
         }
     }

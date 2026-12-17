@@ -44,6 +44,7 @@ import {
 } from './utils/widgetDirectories';
 import { deepMerge as mergeWidgetJson, getWidgetChannelId } from './utils/widgetJson';
 import { findViewColumnForUri, OpenTextTab } from './utils/editorTabs';
+import { getJsSourceDirs } from './utils/cabbageSettings';
 
 
 /** 
@@ -1940,13 +1941,7 @@ ${csoundSection}`;
         const settings = await Settings.getCabbageSettings();
         const defPath = Settings.getPathJsSourceDir();
         const defNorm = ExtensionUtils.normalizeDirForCompare(defPath);
-        const jsSource = settings['currentConfig']['jsSourceDir'];
-
-        const fromSettings: string[] = Array.isArray(jsSource)
-            ? jsSource as string[]
-            : (typeof jsSource === 'string' && jsSource.length > 0)
-                ? [jsSource as string]
-                : [];
+        const fromSettings: string[] = getJsSourceDirs(settings);
 
         // Also honour the VS Code `cabbage.customWidgetDirectories` setting
         // directly so manually added paths work even before they sync to the
