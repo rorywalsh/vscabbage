@@ -74,6 +74,13 @@ Cabbage 2 → Cabbage 3 conversion.
 Platform-specific root for exported-plugin resources (`src/cabbageResourcePath.ts`).
 - macOS `~/Library/CabbageAudio`, Linux `~/.config/CabbageAudio` (regression: the extension used to write to `~/.CabbageAudio`, which the backend never reads), Windows `%PROGRAMDATA%\CabbageAudio`, and the `C:\ProgramData` fallback when `PROGRAMDATA` is missing or blank.
 
+### `cabbageSettings.test.ts` — 14 tests
+Shared Cabbage settings parsing and normalisation (`src/utils/cabbageSettings.ts`).
+- `parseCabbageSettingsJson`: valid files are normalised; truncated/empty/non-object JSON returns complete defaults plus an error.
+- `normalizeCabbageSettings`: missing or malformed `currentConfig`/`systemAudioMidiIOListing` sections are filled in, valid values and unknown fields are preserved.
+- `getJsSourceDirs`: array/string/legacy/empty/malformed `jsSourceDir` values.
+- `createDefaultCabbageSettings`: default sections and optional default JS source directory.
+
 ### `channelScanner.test.ts` — 18 tests
 Channel discovery for “Generate UI from channels”.
 - `scanCabbageChannels`: all four opcodes (including bare calls), no `cabbageGetValue` double-count, dynamic/non-literal references skipped, inline `@widget` hint + range parsing, repeat merging (first hint wins), LHS value types (`CabbageStrTrig`/`CabbageNumTrig`).
