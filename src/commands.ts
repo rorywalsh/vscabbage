@@ -3704,8 +3704,8 @@ include $(SYSTEM_FILES_DIR)/Makefile
             const csdContent = editor.document.getText();
             this.vscodeOutputChannel.appendLine(`Export Pro: Read CSD file (${csdContent.length} bytes)`);
 
-            // Setup resources directory
-            const resourcesDir = ExtensionUtils.getResourcePath() + '/' + pluginName;
+            // Setup resources directory using the Pro build's manufacturer name.
+            const resourcesDir = ExtensionUtils.getProResourcePath() + '/' + pluginName;
 
             // Setup project resources (for both encrypted and unencrypted)
             const indexDotHtml = ExtensionUtils.getIndexHtml();

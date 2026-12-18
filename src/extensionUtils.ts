@@ -16,7 +16,7 @@ import {
     stopProcess,
 } from './utils/processTermination';
 import { Settings } from './settings';
-import { getCabbageResourcePath } from './cabbageResourcePath';
+import { getCabbageResourcePath, readManufacturerNameFromProInfo } from './cabbageResourcePath';
 import { formatJsonText, minifyJsonText } from './utils/jsonFormat';
 import {
     formatCabbageSection as formatCabbageSectionText,
@@ -995,12 +995,19 @@ Comments are preserved, but whitespace and property ordering may change. -->\n`;
         return formatNonCabbageLines(lines, indentString);
     }
 
-    static getResourcePath() {
+    static getResourcePath(manufacturer?: string) {
         const programData = process.env.PROGRAMDATA;
         if (os.platform() === 'win32' && (typeof programData !== 'string' || programData.trim() === '')) {
             Commands.getOutputChannel().appendLine('Failed to get PROGRAMDATA environment variable. Using default path.');
         }
-        return getCabbageResourcePath(os.platform(), os.homedir(), programData);
+        return getCabbageResourcePath(os.platform(), os.homedir(), programData, manufacturer);
+    }
+
+    static getProResourcePath() {
+        const config = vscode.workspace.getConfiguration('cabbage');
+        const proBinaryPath = (config.get<string>('pathToCabbageProBinary') || '').trim();
+        const manufacturer = readManufacturerNameFromProInfo(proBinaryPath);
+        return ExtensionUtils.getResourcePath(manufacturer);
     }
     /**
      * Compares two objects for deep equality.

@@ -70,9 +70,11 @@ Cabbage 2 → Cabbage 3 conversion.
 - `detectSoundfilerLoading`: `ftgen` → `tableNumber`; `diskin2` → `file`; no match → empty.
 - Full conversion: adds form mouse channels and rewrites `chnget`; rejects an already-JSON section; rejects a document with no `<Cabbage>` section.
 
-### `cabbageResourcePath.test.ts` — 4 tests
+### `cabbageResourcePath.test.ts` — 7 tests
 Platform-specific root for exported-plugin resources (`src/cabbageResourcePath.ts`).
 - macOS `~/Library/CabbageAudio`, Linux `~/.config/CabbageAudio` (regression: the extension used to write to `~/.CabbageAudio`, which the backend never reads), Windows `%PROGRAMDATA%\CabbageAudio`, and the `C:\ProgramData` fallback when `PROGRAMDATA` is missing or blank.
+- Custom manufacturer directory for Pro exports (e.g. `~/Library/Flowsonics`) with blank-name fallback.
+- `readManufacturerNameFromProInfo`: reads `pro_info.json` `company`; falls back to `CabbageAudio` when missing/invalid.
 
 ### `cabbageSettings.test.ts` — 14 tests
 Shared Cabbage settings parsing and normalisation (`src/utils/cabbageSettings.ts`).
