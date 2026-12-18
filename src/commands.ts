@@ -5,6 +5,7 @@
 import * as vscode from 'vscode';
 import { ExtensionUtils } from './extensionUtils';
 import * as cp from "child_process";
+import { promisify } from 'util';
 import { Settings } from './settings';
 // @ts-ignore
 import { setCabbageMode, getCabbageMode, setVSCode } from './cabbage/sharedState.js';
@@ -64,10 +65,29 @@ function getPluginId(root: any, formWidget?: any): string | undefined {
     return undefined;
 }
 
+/**
+ * Update keys in a macOS bundle Info.plist using the system plutil tool.
+ *
+ * The plist <dict> is an alternating key/value list, so XML-to-object
+ * round-tripping (xml2js) loses the pairing and produces an invalid plist.
+ */
+async function updateMacBundlePlist(
+    plistPath: string,
+    updates: { key: string; value: string }[],
+): Promise<void> {
+    const execFileAsync = promisify(cp.execFile);
+    for (const { key, value } of updates) {
+        try {
+            await execFileAsync('plutil', ['-replace', key, '-string', value, plistPath]);
+        } catch {
+            await execFileAsync('plutil', ['-insert', key, '-string', value, plistPath]);
+        }
+    }
+}
+
 export let cabbageStatusBarItem: vscode.StatusBarItem;
 let cabbageStatusBarRunning = false;
 import fs from 'fs';
-import * as xml2js from 'xml2js';
 import os from 'os';
 import { reorderWidgets } from './utils/widgetSorter';
 import { convertCabbage2ToCabbage3 } from './utils/cabbage2converter';
@@ -3704,8 +3724,8 @@ include $(SYSTEM_FILES_DIR)/Makefile
             const csdContent = editor.document.getText();
             this.vscodeOutputChannel.appendLine(`Export Pro: Read CSD file (${csdContent.length} bytes)`);
 
-            // Setup resources directory
-            const resourcesDir = ExtensionUtils.getResourcePath() + '/' + pluginName;
+            // Setup resources directory using the Pro build's manufacturer name.
+            const resourcesDir = ExtensionUtils.getProResourcePath() + '/' + pluginName;
 
             // Setup project resources (for both encrypted and unencrypted)
             const indexDotHtml = ExtensionUtils.getIndexHtml();
@@ -3868,42 +3888,15 @@ include $(SYSTEM_FILES_DIR)/Makefile
                 // Update plist
                 const plistFilePath = path.join(destinationPath, 'Contents', 'Info.plist');
                 if (fs.existsSync(plistFilePath)) {
-                    const plistData = await fs.promises.readFile(plistFilePath, 'utf8');
-                    const parser = new xml2js.Parser();
-                    const builder = new xml2js.Builder();
+                    await updateMacBundlePlist(plistFilePath, [
+                        { key: 'CFBundleExecutable', value: pluginName },
+                        { key: 'CFBundleName', value: pluginName },
+                        { key: 'CFBundleIdentifier', value: `com.cabbageaudio.${pluginName.toLowerCase()}` },
+                    ]);
+                    this.vscodeOutputChannel.appendLine('Export Pro: Info.plist updated');
 
-                    parser.parseString(plistData, async (err, result) => {
-                        if (err) {
-                            this.vscodeOutputChannel.appendLine(`Error parsing plist: ${err}`);
-                            return;
-                        }
-
-                        const dict = result.plist.dict[0];
-                        const updatePlistKey = (keyName: string, newValue: string) => {
-                            const keyIndex = dict.key.indexOf(keyName);
-                            if (keyIndex !== -1) {
-                                if (dict.string && dict.string[keyIndex] !== undefined) {
-                                    dict.string[keyIndex] = newValue;
-                                }
-                            } else {
-                                if (!dict.key) dict.key = [];
-                                if (!dict.string) dict.string = [];
-                                dict.key.push(keyName);
-                                dict.string.push(newValue);
-                            }
-                        };
-
-                        updatePlistKey('CFBundleExecutable', pluginName);
-                        updatePlistKey('CFBundleName', pluginName);
-                        updatePlistKey('CFBundleIdentifier', `com.cabbageaudio.${pluginName.toLowerCase()}`);
-
-                        const updatedPlist = builder.buildObject(result);
-                        await fs.promises.writeFile(plistFilePath, updatedPlist);
-                        this.vscodeOutputChannel.appendLine('Export Pro: Info.plist updated');
-
-                        // Sign the plugin
-                        await Commands.signPlugin(destinationPath, pluginName);
-                    });
+                    // Sign the plugin
+                    await Commands.signPlugin(destinationPath, pluginName);
                 }
             } else {
                 // Windows/Linux
@@ -4822,45 +4815,17 @@ i2 5 z
 
                 // Modify the plist file
                 const plistFilePath = path.join(destinationPath, 'Contents', 'Info.plist');
-                const plistData = await fs.promises.readFile(plistFilePath, 'utf8');
-                const parser = new xml2js.Parser();
-                const builder = new xml2js.Builder();
-
-                parser.parseString(plistData, async (err, result) => {
-                    if (err) {
-                        throw new Error('Error parsing plist file: ' + err);
-                    }
-
-                    const dict = result.plist.dict[0];
-
-                    const updatePlistKey = (keyName: string, newValue: string) => {
-                        // Find the key in the alternating key-value structure
-                        const keyIndex = dict.key.indexOf(keyName);
-                        if (keyIndex !== -1) {
-                            // Update the corresponding value (strings are at the same index)
-                            if (dict.string && dict.string[keyIndex] !== undefined) {
-                                dict.string[keyIndex] = newValue;
-                            }
-                        } else {
-                            // Add new key-value pair
-                            if (!dict.key) dict.key = [];
-                            if (!dict.string) dict.string = [];
-                            dict.key.push(keyName);
-                            dict.string.push(newValue);
-                        }
-                    };
-
-                    updatePlistKey('CFBundleExecutable', pluginName);
-                    updatePlistKey('CFBundleName', pluginName);
-                    updatePlistKey('CFBundleIdentifier', `com.cabbageaudio.${pluginName.toLowerCase()}`);
-
-                    const updatedPlist = builder.buildObject(result);
-                    await fs.promises.writeFile(plistFilePath, updatedPlist);
+                if (fs.existsSync(plistFilePath)) {
+                    await updateMacBundlePlist(plistFilePath, [
+                        { key: 'CFBundleExecutable', value: pluginName },
+                        { key: 'CFBundleName', value: pluginName },
+                        { key: 'CFBundleIdentifier', value: `com.cabbageaudio.${pluginName.toLowerCase()}` },
+                    ]);
                     console.log(`Info.plist updated: CFBundleExecutable, CFBundleName, and CFBundleIdentifier set to "${pluginName}"`);
 
                     // Sign the VST3 plugin after all modifications are complete
                     await Commands.signPlugin(destinationPath, pluginName);
-                });
+                }
             } else {
                 if (!await ExtensionUtils.isDirectory(binaryFile)) {
                     await fs.promises.copyFile(binaryFile, destinationPath);
@@ -5142,45 +5107,17 @@ i2 5 z
 
                     // Modify the plist file
                     const plistFilePath = path.join(destinationPath, 'Contents', 'Info.plist');
-                    const plistData = await fs.promises.readFile(plistFilePath, 'utf8');
-                    const parser = new xml2js.Parser();
-                    const builder = new xml2js.Builder();
-
-                    parser.parseString(plistData, async (err, result) => {
-                        if (err) {
-                            throw new Error('Error parsing plist file: ' + err);
-                        }
-
-                        const dict = result.plist.dict[0];
-
-                        const updatePlistKey = (keyName: string, newValue: string) => {
-                            // Find the key in the alternating key-value structure
-                            const keyIndex = dict.key.indexOf(keyName);
-                            if (keyIndex !== -1) {
-                                // Update the corresponding value (strings are at the same index)
-                                if (dict.string && dict.string[keyIndex] !== undefined) {
-                                    dict.string[keyIndex] = newValue;
-                                }
-                            } else {
-                                // Add new key-value pair
-                                if (!dict.key) dict.key = [];
-                                if (!dict.string) dict.string = [];
-                                dict.key.push(keyName);
-                                dict.string.push(newValue);
-                            }
-                        };
-
-                        updatePlistKey('CFBundleExecutable', pluginName);
-                        updatePlistKey('CFBundleName', pluginName);
-                        updatePlistKey('CFBundleIdentifier', `com.cabbageaudio.${pluginName.toLowerCase()}`);
-
-                        const updatedPlist = builder.buildObject(result);
-                        await fs.promises.writeFile(plistFilePath, updatedPlist);
+                    if (fs.existsSync(plistFilePath)) {
+                        await updateMacBundlePlist(plistFilePath, [
+                            { key: 'CFBundleExecutable', value: pluginName },
+                            { key: 'CFBundleName', value: pluginName },
+                            { key: 'CFBundleIdentifier', value: `com.cabbageaudio.${pluginName.toLowerCase()}` },
+                        ]);
                         console.log(`Info.plist updated: CFBundleExecutable, CFBundleName, and CFBundleIdentifier set to "${pluginName}"`);
 
                         // Sign the VST3 plugin after all modifications are complete
                         await Commands.signPlugin(destinationPath, pluginName);
-                    });
+                    }
                 }
                 else if (type.includes('AUv2')) {
                     await Commands.copyDirectory(binaryFile, destinationPath);
