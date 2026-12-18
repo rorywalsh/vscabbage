@@ -4468,7 +4468,7 @@ include $(SYSTEM_FILES_DIR)/Makefile
     /**
      * Sets up the project resources directory with JS sources, CSS, index.html, and CSD file
      */
-    private static async setupProjectResources(resourcesDir: string, indexHtmlContent: string, csdContent: string, projectName: string): Promise<void> {
+    private static async setupProjectResources(resourcesDir: string, indexHtmlContent: string, csdContent: string, projectName: string, markAsPluginExport: boolean = true): Promise<void> {
         // Create resources directory
         await fs.promises.mkdir(resourcesDir, { recursive: true });
 
@@ -4538,7 +4538,8 @@ include $(SYSTEM_FILES_DIR)/Makefile
         // Users can change "entry" to a dev server URL (e.g. http://localhost:5173)
         // when using a framework build tool during development.
         const projectJsonPath = path.join(resourcesDir, 'cabbage.project.json');
-        const projectJsonContent = `{
+        const projectJsonContent = markAsPluginExport
+            ? `{
   // Entry point for the custom UI.
   // Use a relative file path to load a built or plain-HTML file directly:
   "entry": "index.html",
@@ -4546,6 +4547,14 @@ include $(SYSTEM_FILES_DIR)/Makefile
   // The VS Code editor ignores this file when "generatedBy" is set, so a
   // bundled plugin's .csd reopens in the native widget editor, not custom-UI mode.
   "generatedBy": "cabbage-export"
+  // Switch to a dev server URL for framework projects (Vite, React, Svelte) during development:
+  //   "entry": "http://localhost:5173"
+}
+`
+            : `{
+  // Entry point for the custom UI.
+  // Use a relative file path to load a built or plain-HTML file directly:
+  "entry": "index.html"
   // Switch to a dev server URL for framework projects (Vite, React, Svelte) during development:
   //   "entry": "http://localhost:5173"
 }
@@ -4788,8 +4797,10 @@ i2 5 z
 
             const resourcesDir = ExtensionUtils.getResourcePath() + '/' + pluginName;
 
-            // Setup project resources (JS, CSS, index.html, CSD)
-            await Commands.setupProjectResources(resourcesDir, vanillaIndexHtml, vanillaCsd, pluginName);
+            // Setup project resources (JS, CSS, index.html, CSD). Vanilla
+            // projects are meant for custom-UI development, so do not mark
+            // cabbage.project.json as a generated plugin-export file.
+            await Commands.setupProjectResources(resourcesDir, vanillaIndexHtml, vanillaCsd, pluginName, false);
 
             // Copy the plugin
             if (os.platform() === 'darwin') {
