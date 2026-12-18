@@ -3827,7 +3827,7 @@ include $(SYSTEM_FILES_DIR)/Makefile
                     Commands.logPackageIncludeSummary(includeResult, 'Export Pro:');
                 }
 
-                const exportCmd = `"${cliPath}" export --csd "${csdPath}" --resources-dir "${resourcesDir}" --output "${cabzOutputPath}" --plugin-id "${pluginId}" --verbose`;
+                const exportCmd = `"${cliPath}" export --csd "${csdPath}" --resources-dir "${resourcesDir}" --output "${cabzOutputPath}" --plugin-id "${pluginId}" --exclude "*.cabz" --verbose`;
                 this.vscodeOutputChannel.appendLine(`Export Pro: Creating encrypted .cabz archive...`);
                 this.vscodeOutputChannel.appendLine(`Export Pro: Command: ${exportCmd}`);
 
