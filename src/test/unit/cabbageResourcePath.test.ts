@@ -8,6 +8,7 @@ import {
     DEFAULT_CABBAGE_MANUFACTURER,
     getCabbageResourcePath,
     readManufacturerNameFromProInfo,
+    readProInfo,
 } from '../../cabbageResourcePath';
 
 describe('getCabbageResourcePath', () => {
@@ -80,6 +81,12 @@ describe('readManufacturerNameFromProInfo', () => {
     it('reads the company name from pro_info.json', () => {
         const dir = makeProDir(JSON.stringify({ company: 'Flowsonics' }));
         assert.strictEqual(readManufacturerNameFromProInfo(dir), 'Flowsonics');
+        assert.deepStrictEqual(readProInfo(dir), { company: 'Flowsonics', code: undefined });
+    });
+
+    it('reads the manufacturer code from pro_info.json', () => {
+        const dir = makeProDir(JSON.stringify({ company: 'Flowsonics', code: 'Flow' }));
+        assert.deepStrictEqual(readProInfo(dir), { company: 'Flowsonics', code: 'Flow' });
     });
 
     it('falls back to CabbageAudio when pro_info.json is missing or invalid', () => {
