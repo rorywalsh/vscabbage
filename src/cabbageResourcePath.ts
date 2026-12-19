@@ -37,25 +37,45 @@ export function getCabbageResourcePath(
     return path.posix.join(base, vendor);
 }
 
+export interface ProBinaryInfo {
+    company?: string;
+    code?: string;
+}
+
 /**
- * Reads the customer company name from a Pro binaries `pro_info.json`.
- * Falls back to a platform's stock `CabbageAudio` directory when the file is
- * missing, malformed, or has no company field.
+ * Reads the customer company name and manufacturer code from a Pro binaries
+ * `pro_info.json`.
  */
-export function readManufacturerNameFromProInfo(proBinaryPath: string): string {
+export function readProInfo(proBinaryPath: string): ProBinaryInfo {
     const directory = typeof proBinaryPath === 'string' ? proBinaryPath.trim() : '';
     if (directory === '') {
-        return DEFAULT_CABBAGE_MANUFACTURER;
+        return {};
     }
 
     try {
         const info = JSON.parse(fs.readFileSync(path.join(directory, 'pro_info.json'), 'utf8'));
-        if (info && typeof info === 'object' && typeof info.company === 'string' && info.company.trim() !== '') {
-            return info.company.trim();
+        if (info && typeof info === 'object') {
+            return {
+                company: typeof info.company === 'string' && info.company.trim() !== ''
+                    ? info.company.trim()
+                    : undefined,
+                code: typeof info.code === 'string' && info.code.trim() !== ''
+                    ? info.code.trim()
+                    : undefined,
+            };
         }
     } catch {
-        // Fall back to the stock manufacturer directory.
+        // Fall back to defaults.
     }
 
-    return DEFAULT_CABBAGE_MANUFACTURER;
+    return {};
+}
+
+/**
+ * Reads the customer company name from a Pro binaries `pro_info.json`.
+ * Falls back to the stock `CabbageAudio` manufacturer name when the file is
+ * missing, malformed, or has no company field.
+ */
+export function readManufacturerNameFromProInfo(proBinaryPath: string): string {
+    return readProInfo(proBinaryPath).company || DEFAULT_CABBAGE_MANUFACTURER;
 }

@@ -4,6 +4,7 @@
 
 import * as vscode from 'vscode';
 import { ExtensionUtils } from './extensionUtils';
+import { DEFAULT_CABBAGE_MANUFACTURER, readProInfo } from './cabbageResourcePath';
 import * as cp from "child_process";
 import { promisify } from 'util';
 import { Settings } from './settings';
@@ -83,6 +84,26 @@ async function updateMacBundlePlist(
             await execFileAsync('plutil', ['-insert', key, '-string', value, plistPath]);
         }
     }
+}
+
+/**
+ * Removes plaintext project resources after a Pro .cabz archive has been
+ * created, leaving only the archive itself so the source CSD/UI cannot be
+ * shipped accidentally alongside it.
+ */
+async function removePlaintextResources(resourcesDir: string, keepFilePath: string): Promise<number> {
+    const keepResolved = path.resolve(keepFilePath);
+    const entries = await fs.promises.readdir(resourcesDir);
+    let removed = 0;
+    for (const entry of entries) {
+        const entryPath = path.resolve(resourcesDir, entry);
+        if (entryPath === keepResolved) {
+            continue;
+        }
+        await fs.promises.rm(entryPath, { recursive: true, force: true });
+        removed++;
+    }
+    return removed;
 }
 
 export let cabbageStatusBarItem: vscode.StatusBarItem;
@@ -3851,7 +3872,12 @@ include $(SYSTEM_FILES_DIR)/Makefile
 
                 this.vscodeOutputChannel.appendLine(`Export Pro: Created encrypted .cabz archive at: ${cabzOutputPath}`);
 
-                // The .cabz file now contains the encrypted .ecsd and all resources
+                // The .cabz file now contains the encrypted .ecsd and all resources.
+                // Remove the plaintext copy so shipping the resource folder does not
+                // leak the CSD or UI source.
+                const removedResources = await removePlaintextResources(resourcesDir, cabzOutputPath);
+                this.vscodeOutputChannel.appendLine(`Export Pro: Removed ${removedResources} plaintext resource(s) after encryption`);
+
                 // The plugin will extract this at runtime to a temp directory
             }
 
@@ -3860,43 +3886,131 @@ include $(SYSTEM_FILES_DIR)/Makefile
                 await Commands.copyDirectory(binaryFile, destinationPath);
                 this.vscodeOutputChannel.appendLine('Export Pro: Pro plugin binary copied');
 
-                // Rename executable
                 const macOSDirPath = path.join(destinationPath, 'Contents', 'MacOS');
-                let originalFilePath = '';
-                switch (type) {
-                    case 'VST3Effect':
-                        originalFilePath = path.join(macOSDirPath, 'CabbagePluginEffect');
-                        break;
-                    case 'VST3Synth':
-                        originalFilePath = path.join(macOSDirPath, 'CabbagePluginSynth');
-                        break;
-                    case 'AUv2Effect':
-                        originalFilePath = path.join(macOSDirPath, 'CabbagePluginEffectAUv2');
-                        break;
-                    case 'AUv2Synth':
-                        originalFilePath = path.join(macOSDirPath, 'CabbagePluginSynthAUv2');
-                        break;
-                    case 'AUv2MidiFx':
-                        originalFilePath = path.join(macOSDirPath, 'CabbagePluginMidiFxAUv2');
-                        break;
-                }
+                const proInfo = readProInfo((config.get<string>('pathToCabbageProBinary') || '').trim());
+                const manufacturerCode = proInfo.code || 'Cabb';
+                const manufacturerName = proInfo.company || DEFAULT_CABBAGE_MANUFACTURER;
+                const codeLower = manufacturerCode.toLowerCase();
 
-                const newFilePath = path.join(macOSDirPath, pluginName);
-                await fs.promises.rename(originalFilePath, newFilePath);
-                this.vscodeOutputChannel.appendLine(`Export Pro: Executable renamed to ${pluginName}`);
+                if (type.includes('AUv2')) {
+                    // AUv2 plugins need unique plugin IDs/subtypes per export
+                    const { content: cabbageContent } = Commands.getCabbageContent(editor);
+                    if (!cabbageContent) {
+                        vscode.window.showErrorMessage('No Cabbage section found in the current file');
+                        return;
+                    }
 
-                // Update plist
-                const plistFilePath = path.join(destinationPath, 'Contents', 'Info.plist');
-                if (fs.existsSync(plistFilePath)) {
-                    await updateMacBundlePlist(plistFilePath, [
-                        { key: 'CFBundleExecutable', value: pluginName },
-                        { key: 'CFBundleName', value: pluginName },
-                        { key: 'CFBundleIdentifier', value: `com.cabbageaudio.${pluginName.toLowerCase()}` },
-                    ]);
-                    this.vscodeOutputChannel.appendLine('Export Pro: Info.plist updated');
+                    let parsedCabbage;
+                    let cabbageWidgets;
+                    try {
+                        parsedCabbage = parseCabbageJSON(cabbageContent);
+                        cabbageWidgets = parsedCabbage.widgets;
+                    } catch (error) {
+                        vscode.window.showErrorMessage('Failed to parse Cabbage JSON content');
+                        return;
+                    }
 
-                    // Sign the plugin
-                    await Commands.signPlugin(destinationPath, pluginName);
+                    const formWidget = cabbageWidgets.find((widget: any) => widget.type === 'form');
+                    const pluginId = getPluginId(parsedCabbage.root, formWidget);
+                    if (!pluginId) {
+                        vscode.window.showErrorMessage('No pluginId found at the root of the Cabbage section. Please ensure your Cabbage section contains a top-level pluginId field.');
+                        return;
+                    }
+                    if (pluginId.length !== 4) {
+                        vscode.window.showErrorMessage(`pluginId must be exactly 4 characters for AU plugins. Current: '${pluginId}' (${pluginId.length} chars)`);
+                        return;
+                    }
+
+                    const newClapPluginId = `com.${codeLower}.${pluginId.toLowerCase()}`;
+                    const newNSViewId = `com_${codeLower}_${pluginId.toLowerCase()}`;
+                    const newAuSubtype = pluginId;
+
+                    let originalBinaryName: string;
+                    let originalPluginId: string;
+                    let originalNSViewId: string;
+                    if (type === 'AUv2Effect') {
+                        originalBinaryName = 'CabbagePluginEffectAUv2';
+                    } else if (type === 'AUv2Synth') {
+                        originalBinaryName = 'CabbagePluginSynthAUv2';
+                    } else if (type === 'AUv2MidiFx') {
+                        originalBinaryName = 'CabbagePluginMidiFxAUv2';
+                    } else {
+                        throw new Error(`Unknown AUv2 type: ${type}`);
+                    }
+
+                    if (type === 'AUv2MidiFx') {
+                        originalPluginId = `com.${codeLower}.CabbagePluginMidiFxAUv2`;
+                        originalNSViewId = `com_${codeLower}__abbage_lugin_idi_xA_v2`;
+                    } else {
+                        originalPluginId = `com.${codeLower}.1d47`;
+                        originalNSViewId = `com_${codeLower}_1d47`;
+                    }
+
+                    const binaryPath = path.join(macOSDirPath, originalBinaryName);
+                    const newBinaryPath = path.join(macOSDirPath, pluginName);
+
+                    try {
+                        await Commands.patchPluginBinary(
+                            binaryPath,
+                            newClapPluginId,
+                            newNSViewId,
+                            newAuSubtype,
+                            originalPluginId,
+                            originalNSViewId,
+                        );
+                        await fs.promises.rename(binaryPath, newBinaryPath);
+                        this.vscodeOutputChannel.appendLine(`Export Pro: Executable renamed to ${pluginName}`);
+
+                        await Commands.updateAUPlist(
+                            destinationPath,
+                            pluginName,
+                            newAuSubtype,
+                            manufacturerCode,
+                            manufacturerName,
+                            `com.${codeLower}`,
+                        );
+                        this.vscodeOutputChannel.appendLine('Export Pro: Info.plist updated');
+                        await Commands.signPlugin(destinationPath, pluginName);
+                    } catch (error) {
+                        this.vscodeOutputChannel.appendLine(`Failed to patch AUv2 plugin: ${error}`);
+                        vscode.window.showErrorMessage(`Failed to patch AUv2 plugin: ${error}`);
+                        if (fs.existsSync(destinationPath)) {
+                            await fs.promises.rm(destinationPath, { recursive: true });
+                        }
+                        return;
+                    }
+                } else {
+                    let originalFilePath = '';
+                    switch (type) {
+                        case 'VST3Effect':
+                        case 'CLAPEffect':
+                            originalFilePath = path.join(macOSDirPath, 'CabbagePluginEffect');
+                            break;
+                        case 'VST3Synth':
+                        case 'CLAPSynth':
+                            originalFilePath = path.join(macOSDirPath, 'CabbagePluginSynth');
+                            break;
+                        default:
+                            throw new Error(`Unknown plugin type for Pro export: ${type}`);
+                    }
+
+                    const newFilePath = path.join(macOSDirPath, pluginName);
+                    await fs.promises.rename(originalFilePath, newFilePath);
+                    this.vscodeOutputChannel.appendLine(`Export Pro: Executable renamed to ${pluginName}`);
+
+                    // Update plist
+                    const plistFilePath = path.join(destinationPath, 'Contents', 'Info.plist');
+                    if (fs.existsSync(plistFilePath)) {
+                        await updateMacBundlePlist(plistFilePath, [
+                            { key: 'CFBundleExecutable', value: pluginName },
+                            { key: 'CFBundleName', value: pluginName },
+                            { key: 'CFBundleIdentifier', value: `com.${codeLower}.${pluginName.toLowerCase()}` },
+                        ]);
+                        this.vscodeOutputChannel.appendLine('Export Pro: Info.plist updated');
+
+                        // Sign the plugin
+                        await Commands.signPlugin(destinationPath, pluginName);
+                    }
                 }
             } else {
                 // Windows/Linux
@@ -5193,7 +5307,14 @@ i2 5 z
 
                     try {
                         // Patch the binary file
-                        await Commands.patchPluginBinary(binaryPath, newClapPluginId, newNSViewId, newAuSubtype);
+                        await Commands.patchPluginBinary(
+                            binaryPath,
+                            newClapPluginId,
+                            newNSViewId,
+                            newAuSubtype,
+                            type === 'AUv2MidiFx' ? 'com.cabbageaudio.CabbagePluginMidiFxAUv2' : undefined,
+                            type === 'AUv2MidiFx' ? 'com_cabbageaudio__abbage_lugin_idi_xA_v2' : undefined,
+                        );
 
                         // Rename the binary to match the plugin name
                         await fs.promises.rename(binaryPath, newBinaryPath);
@@ -5463,11 +5584,15 @@ i2 5 z
      * @param newPluginId New CLAP plugin ID 
      * @param newAuSubtype New AU subtype (4 chars)
      */
-    private static async patchPluginBinary(binaryPath: string, newPluginId: string, newNSViewId: string, newAuSubtype: string): Promise<void> {
-        const originalPluginId = "com.cabbageaudio.1d47";
-        const originalNSViewId = "com_cabbageaudio_1d47";
-        const originalAuSubtype = "Cp47";
-
+    private static async patchPluginBinary(
+        binaryPath: string,
+        newPluginId: string,
+        newNSViewId: string,
+        newAuSubtype: string,
+        originalPluginId: string = "com.cabbageaudio.1d47",
+        originalNSViewId: string = "com_cabbageaudio_1d47",
+        originalAuSubtype: string = "Cp47",
+    ): Promise<void> {
         // Ensure IDs are the same length to avoid binary corruption
         const paddedNewPluginId = newPluginId.length < originalPluginId.length
             ? newPluginId.padEnd(originalPluginId.length, ' ')
@@ -5475,6 +5600,14 @@ i2 5 z
 
         if (paddedNewPluginId.length > originalPluginId.length) {
             throw new Error(`New plugin ID cannot be longer than original ID: '${originalPluginId}' (${originalPluginId.length}) vs '${newPluginId}' (${newPluginId.length})`);
+        }
+
+        const paddedNewNSViewId = newNSViewId.length < originalNSViewId.length
+            ? newNSViewId + '_'.repeat(originalNSViewId.length - newNSViewId.length)
+            : newNSViewId;
+
+        if (paddedNewNSViewId.length > originalNSViewId.length) {
+            throw new Error(`New NSView ID cannot be longer than original ID: '${originalNSViewId}' (${originalNSViewId.length}) vs '${newNSViewId}' (${newNSViewId.length})`);
         }
 
         // Ensure AU codes are exactly 4 characters
@@ -5502,7 +5635,7 @@ i2 5 z
             console.warn(`Warning: '${originalNSViewId}' not found in binary`);
         } else {
             console.log(`Found ${nsViewMatches} occurrence(s) of '${originalNSViewId}' in binary`);
-            patchedData = Commands.replaceInBuffer(patchedData, originalNSViewId, newNSViewId);
+            patchedData = Commands.replaceInBuffer(patchedData, originalNSViewId, paddedNewNSViewId);
         }
 
         // Replace AU subtype occurrences
@@ -5560,34 +5693,26 @@ i2 5 z
     /**
      * Updates the Info.plist file for AUv2 plugins with new identifiers
      */
-    private static async updateAUPlist(componentPath: string, pluginName: string, newSubtype: string, newManufacturer: string): Promise<void> {
+    private static async updateAUPlist(
+        componentPath: string,
+        pluginName: string,
+        newSubtype: string,
+        newManufacturer: string,
+        manufacturerName: string = DEFAULT_CABBAGE_MANUFACTURER,
+        bundleIdPrefix: string = 'com.cabbageaudio',
+    ): Promise<void> {
         const plistPath = path.join(componentPath, 'Contents', 'Info.plist');
 
         try {
             console.log(`Updating Info.plist: ${plistPath}`);
-
-            // Use child_process to call plutil for plist modifications
-            const { exec } = require('child_process');
-            const { promisify } = require('util');
-            const execAsync = promisify(exec);
-
-            // Update CFBundleExecutable to match the renamed binary
-            await execAsync(`plutil -replace CFBundleExecutable -string "${pluginName}" "${plistPath}"`);
-
-            // Update CFBundleName
-            await execAsync(`plutil -replace CFBundleName -string "${pluginName}" "${plistPath}"`);
-
-            // Update the subtype in AudioComponents
-            await execAsync(`plutil -replace AudioComponents.0.subtype -string "${newSubtype}" "${plistPath}"`);
-
-            // Update the name in AudioComponents
-            const newName = `CabbageAudio: ${pluginName}`;
-            await execAsync(`plutil -replace AudioComponents.0.name -string "${newName}" "${plistPath}"`);
-
-            // Update CFBundleIdentifier
-            const newBundleId = `com.cabbageaudio.${pluginName.toLowerCase()}`;
-            await execAsync(`plutil -replace CFBundleIdentifier -string "${newBundleId}" "${plistPath}"`);
-
+            await updateMacBundlePlist(plistPath, [
+                { key: 'CFBundleExecutable', value: pluginName },
+                { key: 'CFBundleName', value: pluginName },
+                { key: 'AudioComponents.0.subtype', value: newSubtype },
+                { key: 'AudioComponents.0.name', value: `${manufacturerName}: ${pluginName}` },
+                { key: 'AudioComponents.0.manufacturer', value: newManufacturer },
+                { key: 'CFBundleIdentifier', value: `${bundleIdPrefix}.${pluginName.toLowerCase()}` },
+            ]);
             console.log(`Info.plist updated successfully`);
 
         } catch (error) {
