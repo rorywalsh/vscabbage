@@ -4,7 +4,7 @@
 
 import * as vscode from 'vscode';
 import { ExtensionUtils } from './extensionUtils';
-import { DEFAULT_CABBAGE_MANUFACTURER, readProInfo } from './cabbageResourcePath';
+import { DEFAULT_CABBAGE_MANUFACTURER } from './cabbageResourcePath';
 import * as cp from "child_process";
 import { promisify } from 'util';
 import { Settings } from './settings';
@@ -84,26 +84,6 @@ async function updateMacBundlePlist(
             await execFileAsync('plutil', ['-insert', key, '-string', value, plistPath]);
         }
     }
-}
-
-/**
- * Removes plaintext project resources after a Pro .cabz archive has been
- * created, leaving only the archive itself so the source CSD/UI cannot be
- * shipped accidentally alongside it.
- */
-async function removePlaintextResources(resourcesDir: string, keepFilePath: string): Promise<number> {
-    const keepResolved = path.resolve(keepFilePath);
-    const entries = await fs.promises.readdir(resourcesDir);
-    let removed = 0;
-    for (const entry of entries) {
-        const entryPath = path.resolve(resourcesDir, entry);
-        if (entryPath === keepResolved) {
-            continue;
-        }
-        await fs.promises.rm(entryPath, { recursive: true, force: true });
-        removed++;
-    }
-    return removed;
 }
 
 export let cabbageStatusBarItem: vscode.StatusBarItem;
@@ -3633,7 +3613,9 @@ include $(SYSTEM_FILES_DIR)/Makefile
     }
 
     /**
-     * Copies and configures a Pro VST3 plugin with encryption support
+     * Builds and configures a Pro plugin by delegating the complete bundle
+     * step (resources, encryption, binary patching, plist update and signing)
+     * to cabbagepro-cli for parity with scripted builds.
      */
     static async copyProPluginBinaryFile(type: string): Promise<void> {
         const filters: Record<string, string[]> = type.includes('AUv2')
@@ -3651,78 +3633,28 @@ include $(SYSTEM_FILES_DIR)/Makefile
             saveLabel: 'Save Pro Plugin',
             filters
         });
-
         if (!fileUri) {
             return;
         }
 
-        // Ask if user wants to encrypt the CSD file
         const encryptChoice = await vscode.window.showQuickPick(['Yes', 'No'], {
             placeHolder: 'Encrypt CSD file for distribution?'
         });
-
+        if (!encryptChoice) {
+            return;
+        }
         const shouldEncrypt = encryptChoice === 'Yes';
 
         const config = vscode.workspace.getConfiguration('cabbage');
-        // Hosts discover VST3/AU bundles by their extension, and Linux save
-        // dialogs often return a name without one. Normalise before copying.
         const destinationPath = ensurePluginExtension(fileUri.fsPath, type);
         const pluginName = pluginNameFromPath(destinationPath, type);
 
-        // Get Pro binary path
-        let binaryFile = '';
-        switch (type) {
-            case 'VST3Effect':
-                binaryFile = Settings.getCabbageProBinaryPath('CabbageProPluginEffect');
-                break;
-            case 'VST3Synth':
-                binaryFile = Settings.getCabbageProBinaryPath('CabbageProPluginSynth');
-                break;
-            case 'CLAPEffect':
-                binaryFile = Settings.getCabbageProBinaryPath('CabbageProPluginCLAPEffect');
-                break;
-            case 'CLAPSynth':
-                binaryFile = Settings.getCabbageProBinaryPath('CabbageProPluginCLAPSynth');
-                break;
-            case 'AUv2Effect':
-                binaryFile = Settings.getCabbageProBinaryPath('CabbageProAUv2Effect');
-                break;
-            case 'AUv2Synth':
-                binaryFile = Settings.getCabbageProBinaryPath('CabbageProAUv2Synth');
-                break;
-            case 'AUv2MidiFx':
-                binaryFile = Settings.getCabbageProBinaryPath('CabbageProAUv2MidiFx');
-                break;
-            default:
-                vscode.window.showErrorMessage('Invalid plugin type for pro export');
-                return;
-        }
-
-        // Debug: Log binary file path and check if it exists
-        this.vscodeOutputChannel.appendLine(`Export Pro: Binary type: ${type}`);
-        this.vscodeOutputChannel.appendLine(`Export Pro: Binary file path: ${binaryFile}`);
-        if (!fs.existsSync(binaryFile)) {
-            this.vscodeOutputChannel.appendLine(`Export Pro: ERROR - Binary file does not exist: ${binaryFile}`);
-            // List contents of the binary directory for debugging
-            const binaryDir = path.dirname(binaryFile);
-            if (fs.existsSync(binaryDir)) {
-                const contents = fs.readdirSync(binaryDir);
-                this.vscodeOutputChannel.appendLine(`Export Pro: Contents of ${binaryDir}:`);
-                contents.forEach(item => {
-                    const itemPath = path.join(binaryDir, item);
-                    const isDir = fs.statSync(itemPath).isDirectory();
-                    this.vscodeOutputChannel.appendLine(`  ${isDir ? '[DIR]' : '[FILE]'} ${item}`);
-                });
-            } else {
-                this.vscodeOutputChannel.appendLine(`Export Pro: ERROR - Binary directory does not exist: ${binaryDir}`);
-            }
-            vscode.window.showErrorMessage(`Pro binary not found at: ${binaryFile}. Please check your CabbagePro binaries setup. Check the output channel for details.`);
+        const cliPath = Settings.getCabbageProBinaryPath('CabbageProCLI');
+        if (!cliPath || !fs.existsSync(cliPath)) {
+            vscode.window.showErrorMessage(`CabbagePro CLI not found at: ${cliPath}. Please check your Pro binaries setup.`);
             return;
-        } else {
-            this.vscodeOutputChannel.appendLine(`Export Pro: Binary file exists: ${binaryFile}`);
         }
 
-        // Check if destination exists
         if (fs.existsSync(destinationPath)) {
             const overwrite = await vscode.window.showWarningMessage(
                 `Folder ${pluginName} already exists. Do you want to replace it?`,
@@ -3731,7 +3663,19 @@ include $(SYSTEM_FILES_DIR)/Makefile
             if (overwrite !== 'Yes') {
                 return;
             }
-            await fs.promises.rm(destinationPath, { recursive: true });
+        }
+
+        const proBinaryRoot = (config.get<string>('pathToCabbageProBinary') || '').trim()
+            || path.dirname(path.dirname(cliPath));
+
+        let bundleCsdPath = editor.document.fileName;
+        let temporaryCsdPath: string | undefined;
+        if (editor.document.isDirty) {
+            const sourceDir = path.dirname(editor.document.fileName);
+            const baseName = path.basename(editor.document.fileName, path.extname(editor.document.fileName));
+            temporaryCsdPath = path.join(sourceDir, `.${baseName}.bundle-${Date.now()}.csd`);
+            await fs.promises.writeFile(temporaryCsdPath, editor.document.getText(), 'utf8');
+            bundleCsdPath = temporaryCsdPath;
         }
 
         try {
@@ -3740,300 +3684,60 @@ include $(SYSTEM_FILES_DIR)/Makefile
             this.vscodeOutputChannel.appendLine(`Export Pro: Starting plugin export - ${pluginName}`);
             this.vscodeOutputChannel.appendLine('='.repeat(60));
 
-            // Read CSD content from the editor buffer so unsaved changes are included
-            const csdFilePath = editor.document.fileName;
-            const csdContent = editor.document.getText();
-            this.vscodeOutputChannel.appendLine(`Export Pro: Read CSD file (${csdContent.length} bytes)`);
-
-            // Setup resources directory using the Pro build's manufacturer name.
-            const resourcesDir = ExtensionUtils.getProResourcePath() + '/' + pluginName;
-
-            // Setup project resources (for both encrypted and unencrypted)
-            const indexDotHtml = ExtensionUtils.getIndexHtml();
-            await Commands.setupProjectResources(resourcesDir, indexDotHtml, csdContent, pluginName);
-            this.vscodeOutputChannel.appendLine('Export Pro: Plugin resources setup complete');
-
-            // If encrypting, create .cabz archive with encrypted resources
+            const args = [
+                'bundle',
+                '--type', type,
+                '--csd', bundleCsdPath,
+                '--output', destinationPath,
+                '--pro-dir', proBinaryRoot,
+                '--verbose',
+            ];
             if (shouldEncrypt) {
-                // Extract pluginId from Cabbage section
-                const { content: cabbageContent } = Commands.getCabbageContent(editor);
-                if (!cabbageContent) {
-                    vscode.window.showErrorMessage('No Cabbage section found - cannot encrypt');
-                    return;
-                }
+                args.push('--encrypt');
+            }
+            // Resources for this plugin name may already exist from a previous
+            // export even when the chosen plugin binary path is new.
+            args.push('--force');
 
-                let parsedCabbage;
-                let cabbageWidgets;
-                try {
-                    parsedCabbage = parseCabbageJSON(cabbageContent);
-                    cabbageWidgets = parsedCabbage.widgets;
-                } catch (error) {
-                    vscode.window.showErrorMessage('Failed to parse Cabbage JSON content');
-                    return;
-                }
+            this.vscodeOutputChannel.appendLine(`Export Pro: Running cabbagepro-cli bundle for ${pluginName}`);
 
-                const formWidget = cabbageWidgets.find((widget: any) => widget.type === 'form');
-                const pluginId = getPluginId(parsedCabbage.root, formWidget);
-                if (!pluginId) {
-                    vscode.window.showErrorMessage('No pluginId found at the root of the Cabbage section. Required for encryption.');
-                    return;
-                }
-
-                this.vscodeOutputChannel.appendLine(`Export Pro: Using pluginId for encryption: ${pluginId}`);
-
-                // Call cabbagepro-cli export to create encrypted .cabz archive
-                const cliPath = Settings.getCabbageProBinaryPath('CabbageProCLI');
-                if (!fs.existsSync(cliPath)) {
-                    vscode.window.showErrorMessage(`CabbagePro CLI not found at: ${cliPath}`);
-                    return;
-                }
-
-                // Determine cabz output path - use custom directory if specified in package.cabzOutputDir
-                let cabzOutputPath: string;
-
-                // Debug logging to help troubleshoot cabzOutputDir issues
-                this.vscodeOutputChannel.appendLine(`Export Pro: Checking for custom cabz output directory...`);
-                const packageConfig = getPackageConfig(parsedCabbage?.root, formWidget);
-                if (formWidget) {
-                    if (packageConfig) {
-                        this.vscodeOutputChannel.appendLine(`Export Pro: Found package configuration: ${JSON.stringify(packageConfig)}`);
-                        if (packageConfig.cabzOutputDir) {
-                            this.vscodeOutputChannel.appendLine(`Export Pro: Found cabzOutputDir: "${packageConfig.cabzOutputDir}"`);
-                        } else {
-                            this.vscodeOutputChannel.appendLine(`Export Pro: 'cabzOutputDir' property not found in package object`);
-                        }
-                    } else {
-                        this.vscodeOutputChannel.appendLine(`Export Pro: 'package' object not found at top-level or in form widget`);
+            await new Promise<void>((resolve, reject) => {
+                cp.execFile(cliPath, args, { maxBuffer: 32 * 1024 * 1024 }, (error: any, stdout: string, stderr: string) => {
+                    if (stdout) {
+                        this.vscodeOutputChannel.appendLine(`Export Pro: ${stdout.trimEnd()}`);
                     }
-                }
-
-                if (packageConfig && packageConfig.cabzOutputDir) {
-                    const customDir = String(packageConfig.cabzOutputDir).trim();
-                    // Resolve path: if absolute use as-is, if relative resolve from CSD file directory
-                    const resolvedDir = path.isAbsolute(customDir)
-                        ? path.normalize(customDir)
-                        : path.resolve(path.dirname(csdFilePath), customDir);
-
-                    // Ensure the directory exists
-                    try {
-                        await fs.promises.mkdir(resolvedDir, { recursive: true });
-                        cabzOutputPath = path.join(resolvedDir, `${pluginName}.cabz`);
-                        this.vscodeOutputChannel.appendLine(`Export Pro: Using custom cabz output directory: ${resolvedDir}`);
-                    } catch (err) {
-                        this.vscodeOutputChannel.appendLine(`Export Pro: Failed to create custom directory '${resolvedDir}': ${err}`);
-                        this.vscodeOutputChannel.appendLine(`Export Pro: Falling back to default resources directory`);
-                        cabzOutputPath = path.join(resourcesDir, `${pluginName}.cabz`);
+                    if (stderr) {
+                        this.vscodeOutputChannel.appendLine(`Export Pro stderr: ${stderr.trimEnd()}`);
                     }
-                } else {
-                    cabzOutputPath = path.join(resourcesDir, `${pluginName}.cabz`);
-                }
-                const csdPath = path.join(resourcesDir, `${pluginName}.csd`);
-
-                // Process package.include entries if present
-                let includeResult: PackageIncludeResult | undefined;
-                if (packageConfig && Array.isArray(packageConfig.include) && packageConfig.include.length > 0) {
-                    const csdDir = path.dirname(csdFilePath);
-                    includeResult = await Commands.processPackageIncludes(packageConfig.include, csdDir, resourcesDir);
-                    if (!includeResult.ok) {
+                    if (error) {
+                        reject(new Error(stderr?.trim() || error.message));
                         return;
                     }
-                }
-
-                // Print folder tree of resources directory for verification
-                this.vscodeOutputChannel.appendLine(`\nExport Pro: Resources directory structure:`);
-                this.vscodeOutputChannel.appendLine(`${resourcesDir}`);
-                await Commands.printFolderTree(resourcesDir);
-                this.vscodeOutputChannel.appendLine('');
-                if (includeResult) {
-                    Commands.logPackageIncludeSummary(includeResult, 'Export Pro:');
-                }
-
-                const exportCmd = `"${cliPath}" export --csd "${csdPath}" --resources-dir "${resourcesDir}" --output "${cabzOutputPath}" --plugin-id "${pluginId}" --verbose`;
-                this.vscodeOutputChannel.appendLine(`Export Pro: Creating encrypted .cabz archive...`);
-                this.vscodeOutputChannel.appendLine(`Export Pro: Command: ${exportCmd}`);
-
-                await new Promise<void>((resolve, reject) => {
-                    const cp = require('child_process');
-                    cp.exec(exportCmd, (error: any, stdout: string, stderr: string) => {
-                        if (error) {
-                            this.vscodeOutputChannel.appendLine(`Export error: ${error.message}`);
-                            reject(error);
-                            return;
-                        }
-                        if (stderr) {
-                            this.vscodeOutputChannel.appendLine(`Export stderr: ${stderr}`);
-                        }
-                        if (stdout) {
-                            this.vscodeOutputChannel.appendLine(`Export stdout:\n${stdout}`);
-                        }
-                        resolve();
-                    });
+                    resolve();
                 });
-
-                this.vscodeOutputChannel.appendLine(`Export Pro: Created encrypted .cabz archive at: ${cabzOutputPath}`);
-
-                // The .cabz file now contains the encrypted .ecsd and all resources.
-                // Remove the plaintext copy so shipping the resource folder does not
-                // leak the CSD or UI source.
-                const removedResources = await removePlaintextResources(resourcesDir, cabzOutputPath);
-                this.vscodeOutputChannel.appendLine(`Export Pro: Removed ${removedResources} plaintext resource(s) after encryption`);
-
-                // The plugin will extract this at runtime to a temp directory
-            }
-
-            // Copy the pro plugin binary
-            if (os.platform() === 'darwin') {
-                await Commands.copyDirectory(binaryFile, destinationPath);
-                this.vscodeOutputChannel.appendLine('Export Pro: Pro plugin binary copied');
-
-                const macOSDirPath = path.join(destinationPath, 'Contents', 'MacOS');
-                const proInfo = readProInfo((config.get<string>('pathToCabbageProBinary') || '').trim());
-                const manufacturerCode = proInfo.code || 'Cabb';
-                const manufacturerName = proInfo.company || DEFAULT_CABBAGE_MANUFACTURER;
-                const codeLower = manufacturerCode.toLowerCase();
-
-                if (type.includes('AUv2')) {
-                    // AUv2 plugins need unique plugin IDs/subtypes per export
-                    const { content: cabbageContent } = Commands.getCabbageContent(editor);
-                    if (!cabbageContent) {
-                        vscode.window.showErrorMessage('No Cabbage section found in the current file');
-                        return;
-                    }
-
-                    let parsedCabbage;
-                    let cabbageWidgets;
-                    try {
-                        parsedCabbage = parseCabbageJSON(cabbageContent);
-                        cabbageWidgets = parsedCabbage.widgets;
-                    } catch (error) {
-                        vscode.window.showErrorMessage('Failed to parse Cabbage JSON content');
-                        return;
-                    }
-
-                    const formWidget = cabbageWidgets.find((widget: any) => widget.type === 'form');
-                    const pluginId = getPluginId(parsedCabbage.root, formWidget);
-                    if (!pluginId) {
-                        vscode.window.showErrorMessage('No pluginId found at the root of the Cabbage section. Please ensure your Cabbage section contains a top-level pluginId field.');
-                        return;
-                    }
-                    if (pluginId.length !== 4) {
-                        vscode.window.showErrorMessage(`pluginId must be exactly 4 characters for AU plugins. Current: '${pluginId}' (${pluginId.length} chars)`);
-                        return;
-                    }
-
-                    const newClapPluginId = `com.${codeLower}.${pluginId.toLowerCase()}`;
-                    const newNSViewId = `com_${codeLower}_${pluginId.toLowerCase()}`;
-                    const newAuSubtype = pluginId;
-
-                    let originalBinaryName: string;
-                    let originalPluginId: string;
-                    let originalNSViewId: string;
-                    if (type === 'AUv2Effect') {
-                        originalBinaryName = 'CabbagePluginEffectAUv2';
-                    } else if (type === 'AUv2Synth') {
-                        originalBinaryName = 'CabbagePluginSynthAUv2';
-                    } else if (type === 'AUv2MidiFx') {
-                        originalBinaryName = 'CabbagePluginMidiFxAUv2';
-                    } else {
-                        throw new Error(`Unknown AUv2 type: ${type}`);
-                    }
-
-                    if (type === 'AUv2MidiFx') {
-                        originalPluginId = `com.${codeLower}.CabbagePluginMidiFxAUv2`;
-                        originalNSViewId = `com_${codeLower}__abbage_lugin_idi_xA_v2`;
-                    } else {
-                        originalPluginId = `com.${codeLower}.1d47`;
-                        originalNSViewId = `com_${codeLower}_1d47`;
-                    }
-
-                    const binaryPath = path.join(macOSDirPath, originalBinaryName);
-                    const newBinaryPath = path.join(macOSDirPath, pluginName);
-
-                    try {
-                        await Commands.patchPluginBinary(
-                            binaryPath,
-                            newClapPluginId,
-                            newNSViewId,
-                            newAuSubtype,
-                            originalPluginId,
-                            originalNSViewId,
-                        );
-                        await fs.promises.rename(binaryPath, newBinaryPath);
-                        this.vscodeOutputChannel.appendLine(`Export Pro: Executable renamed to ${pluginName}`);
-
-                        await Commands.updateAUPlist(
-                            destinationPath,
-                            pluginName,
-                            newAuSubtype,
-                            manufacturerCode,
-                            manufacturerName,
-                            `com.${codeLower}`,
-                        );
-                        this.vscodeOutputChannel.appendLine('Export Pro: Info.plist updated');
-                        await Commands.signPlugin(destinationPath, pluginName);
-                    } catch (error) {
-                        this.vscodeOutputChannel.appendLine(`Failed to patch AUv2 plugin: ${error}`);
-                        vscode.window.showErrorMessage(`Failed to patch AUv2 plugin: ${error}`);
-                        if (fs.existsSync(destinationPath)) {
-                            await fs.promises.rm(destinationPath, { recursive: true });
-                        }
-                        return;
-                    }
-                } else {
-                    let originalFilePath = '';
-                    switch (type) {
-                        case 'VST3Effect':
-                        case 'CLAPEffect':
-                            originalFilePath = path.join(macOSDirPath, 'CabbagePluginEffect');
-                            break;
-                        case 'VST3Synth':
-                        case 'CLAPSynth':
-                            originalFilePath = path.join(macOSDirPath, 'CabbagePluginSynth');
-                            break;
-                        default:
-                            throw new Error(`Unknown plugin type for Pro export: ${type}`);
-                    }
-
-                    const newFilePath = path.join(macOSDirPath, pluginName);
-                    await fs.promises.rename(originalFilePath, newFilePath);
-                    this.vscodeOutputChannel.appendLine(`Export Pro: Executable renamed to ${pluginName}`);
-
-                    // Update plist
-                    const plistFilePath = path.join(destinationPath, 'Contents', 'Info.plist');
-                    if (fs.existsSync(plistFilePath)) {
-                        await updateMacBundlePlist(plistFilePath, [
-                            { key: 'CFBundleExecutable', value: pluginName },
-                            { key: 'CFBundleName', value: pluginName },
-                            { key: 'CFBundleIdentifier', value: `com.${codeLower}.${pluginName.toLowerCase()}` },
-                        ]);
-                        this.vscodeOutputChannel.appendLine('Export Pro: Info.plist updated');
-
-                        // Sign the plugin
-                        await Commands.signPlugin(destinationPath, pluginName);
-                    }
-                }
-            } else {
-                // Windows/Linux
-                await Commands.copyDirectory(binaryFile, destinationPath);
-                if (!await Commands.renamePluginBundleBinary(destinationPath, type, pluginName)) {
-                    return;
-                }
-                this.vscodeOutputChannel.appendLine(`Export Pro: Executable renamed to ${pluginName}`);
-            }
+            });
 
             this.vscodeOutputChannel.appendLine('='.repeat(60));
             this.vscodeOutputChannel.appendLine(`Export Pro: Plugin successfully exported to: ${destinationPath}`);
             if (shouldEncrypt) {
-                this.vscodeOutputChannel.appendLine(`Export Pro: CSD file encrypted for distribution`);
+                this.vscodeOutputChannel.appendLine('Export Pro: CSD file encrypted for distribution');
             }
             this.vscodeOutputChannel.appendLine('='.repeat(60));
 
             vscode.window.showInformationMessage(`Pro plugin exported successfully${shouldEncrypt ? ' with encrypted CSD' : ''}!`);
-
         } catch (err) {
-            this.vscodeOutputChannel.appendLine(`Export Pro: Error during export: ${err}`);
-            vscode.window.showErrorMessage(`Error during pro plugin export: ${err}`);
+            const message = err instanceof Error ? err.message : String(err);
+            this.vscodeOutputChannel.appendLine(`Export Pro: Error during export: ${message}`);
+            vscode.window.showErrorMessage(`Error during pro plugin export: ${message}`);
             throw err;
+        } finally {
+            if (temporaryCsdPath) {
+                try {
+                    await fs.promises.rm(temporaryCsdPath, { force: true });
+                } catch {
+                    // Best effort cleanup only.
+                }
+            }
         }
     }
 
