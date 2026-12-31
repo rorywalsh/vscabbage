@@ -27,6 +27,7 @@ import {
     inferWidgetType,
     layoutWidgets,
 } from './utils/channelToWidget';
+import { dispatchBackendJsonMessage } from './utils/backendMessages';
 import {
     applyKitWidgetImportOverrides,
     buildKitImportOverrides,
@@ -1820,102 +1821,10 @@ export class Commands {
                     const jsonString = line.substring('CABBAGE_JSON:'.length);
                     try {
                         const msg = JSON.parse(jsonString);
-
-                        if (msg && typeof msg === 'object') {
-                            let handled = false;
-
-                            // Handle widget update messages
-                            if (msg.hasOwnProperty('command')) {
-                                if (msg['command'] === 'widgetUpdate') {
-                                    handled = true;
-                                    const panel = Commands.getPanel();
-                                    if (panel) {
-                                        if (msg.hasOwnProperty('widgetJson')) {
-                                            let id = msg['id'];
-
-                                            // Always parse and log the widget data
-                                            try {
-                                                const parsed = JSON.parse(msg['widgetJson']);
-                                                const widgetId = id || parsed.id || (parsed.channels && parsed.channels.length > 0 && parsed.channels[0].id);
-                                                // if (parsed.samples && Array.isArray(parsed.samples) && parsed.samples.length > 0) {
-                                                // } else if (parsed.type === 'genTable') {
-                                                // }
-                                            } catch (e) {
-                                                console.error('Extension: Failed to parse widgetJson:', e);
-                                            }
-
-                                            panel.webview.postMessage({
-                                                command: 'widgetUpdate',
-                                                id: id,
-                                                widgetJson: msg['widgetJson'],
-                                                currentCsdPath: Commands.getCurrentFileName(),
-                                            });
-                                        } else if (msg.hasOwnProperty('value')) {
-                                            panel.webview.postMessage({
-                                                command: 'widgetUpdate',
-                                                id: msg['id'],
-                                                value: msg['value'],
-                                                currentCsdPath: Commands.getCurrentFileName(),
-                                            });
-                                        }
-                                    }
-                                }
-                                else if (msg['command'] === 'failedToCompile') {
-                                    handled = true;
-                                    // Handle panel disposal
-                                    let panel = Commands.getPanel();
-                                    if (panel) {
-                                        panel.dispose();
-                                        panel = undefined;
-                                    }
-                                }
-                                else if (msg['command'] === 'vuMeter') {
-                                    handled = true;
-                                    const panel = Commands.getPanel();
-                                    if (panel) {
-                                        panel.webview.postMessage({
-                                            command: 'vuMeter',
-                                            levels: msg['levels'],
-                                            rms: msg['rms'],
-                                        });
-                                    }
-                                }
-                                else if (msg['command'] === 'csoundOutputUpdate') {
-                                    handled = true;
-                                    // Csound console output (printf, opcode messages, ...):
-                                    // always forward to the webview so the csoundOutput
-                                    // widget shows it, independent of logVerbose.
-                                    const panel = Commands.getPanel();
-                                    if (panel) {
-                                        panel.webview.postMessage({
-                                            command: 'csoundOutputUpdate',
-                                            text: msg['text'],
-                                        });
-                                    }
-                                }
-                                else if (msg['command'] === 'backendReady') {
-                                    handled = true;
-                                    // Backend proves audio is flowing (or that no audio
-                                    // device exists): lift the webview's gated overlay.
-                                    const panel = Commands.getPanel();
-                                    if (panel) {
-                                        panel.webview.postMessage({
-                                            command: 'backendReady',
-                                        });
-                                    }
-                                }
-                            }
-
-                            // Forward arbitrary backend messages (including
-                            // cabbageSendMessage payloads and recording status
-                            // replies) to the webview unchanged.
-                            if (!handled) {
-                                const panel = Commands.getPanel();
-                                if (panel) {
-                                    panel.webview.postMessage(msg);
-                                }
-                            }
-                        }
+                        dispatchBackendJsonMessage(msg, {
+                            panel: Commands.getPanel(),
+                            currentCsdPath: Commands.getCurrentFileName(),
+                        });
                     } catch (e) {
                         // Failed to parse JSON - log the error
                         // this.vscodeOutputChannel.appendLine(`Error parsing JSON message: ${e}`);
