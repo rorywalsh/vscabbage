@@ -25,6 +25,13 @@ export class WidgetManager {
     static pendingWidgets = new Map();
 
     /**
+     * Per-parent promise chains so rapid child-list updates (for example a
+     * Csound loop creating many widgets under one container) are reconciled
+     * serially rather than racing DOM insertion.
+     */
+    static childReconcileQueues = new Map();
+
+    /**
      * Deep equal function to compare objects.
      */
     static deepEqual(obj1, obj2) {
@@ -393,24 +400,17 @@ export class WidgetManager {
             CabbageUtils.applyWidgetPointerEvents(widget, widgetDiv);
         }
 
-        // Apply styles and return the widget properties
-        if (vscode) {
-            // Use requestAnimationFrame to ensure DOM is ready, then apply styles
-            requestAnimationFrame(() => {
-                WidgetManager.updateWidgetStyles(widgetDiv, widget.props);
-
-                // Handle children widgets if this is a container
-                // Normalize children to array if it's a single object
-                if (widget.props.children) {
-                    if (!Array.isArray(widget.props.children)) {
-                        widget.props.children = [widget.props.children];
-                    }
-                    WidgetManager.insertChildWidgets(widget, widgetDiv);
-                }
-            });
-        }
-        else {
+        const applyStylesAndChildren = () => {
             WidgetManager.updateWidgetStyles(widgetDiv, widget.props);
+            if (widget.props.parentChannel) {
+                const parentWidget = widgets.find((candidate) =>
+                    candidate && candidate !== widget && candidate.props &&
+                    CabbageUtils.getWidgetDivId(candidate.props) === widget.props.parentChannel);
+                if (parentWidget) {
+                    const parentDivEl = document.getElementById(CabbageUtils.getWidgetDivId(parentWidget.props));
+                    WidgetManager.applyChildWidgetStyles(widgetDiv, widget, parentWidget, parentDivEl);
+                }
+            }
 
             // Handle children widgets if this is a container
             // Normalize children to array if it's a single object
@@ -420,6 +420,15 @@ export class WidgetManager {
                 }
                 WidgetManager.insertChildWidgets(widget, widgetDiv);
             }
+        };
+
+        // Apply styles and return the widget properties
+        if (vscode) {
+            // Use requestAnimationFrame to ensure DOM is ready, then apply styles
+            requestAnimationFrame(applyStylesAndChildren);
+        }
+        else {
+            applyStylesAndChildren();
         }
 
         return widget.props;
@@ -833,115 +842,330 @@ export class WidgetManager {
     }
 
     /**
-     * Inserts child widgets for a container widget (groupBox or image)
-     * @param {object} parentWidget - The parent container widget
-     * @param {HTMLElement} parentDiv - The parent's DOM element
+     * Returns the absolute top/left origin of a widget, walking parentChannel
+     * links. Child widget instance bounds are stored relative to their parent.
      */
-    static async insertChildWidgets(parentWidget, parentDiv) {
-        if (!parentWidget.props.children || !Array.isArray(parentWidget.props.children)) {
+    static getWidgetAbsoluteOrigin(widget) {
+        let left = Number(widget?.props?.bounds?.left ?? 0) || 0;
+        let top = Number(widget?.props?.bounds?.top ?? 0) || 0;
+        const seen = new Set();
+        let parentChannel = widget?.props?.parentChannel;
+        while (parentChannel && !seen.has(parentChannel)) {
+            seen.add(parentChannel);
+            const parent = widgets.find((candidate) =>
+                candidate && candidate !== widget && candidate.props &&
+                CabbageUtils.getWidgetDivId(candidate.props) === parentChannel);
+            if (!parent) {
+                break;
+            }
+            left += Number(parent.props?.bounds?.left ?? 0) || 0;
+            top += Number(parent.props?.bounds?.top ?? 0) || 0;
+            parentChannel = parent.props.parentChannel;
+        }
+        return { left, top };
+    }
+
+    /**
+     * Applies wrapper styling for a child widget using relative bounds plus
+     * the parent's absolute origin.
+     */
+    static applyChildWidgetStyles(childDiv, childWidget, parentWidget, parentDiv = null) {
+        if (!childDiv || !childWidget || !childWidget.props || !parentWidget) {
             return;
         }
+        const bounds = childWidget.props.bounds || {};
+        const origin = WidgetManager.getWidgetAbsoluteOrigin(parentWidget);
+        const absoluteLeft = origin.left + (Number(bounds.left ?? 0) || 0);
+        const absoluteTop = origin.top + (Number(bounds.top ?? 0) || 0);
 
+        childDiv.style.position = 'absolute';
+        childDiv.style.top = '0px';
+        childDiv.style.left = '0px';
+        childDiv.style.transform = `translate(${absoluteLeft}px, ${absoluteTop}px)`;
+        if (bounds.width !== undefined) {
+            childDiv.style.width = bounds.width + 'px';
+        }
+        if (bounds.height !== undefined) {
+            childDiv.style.height = bounds.height + 'px';
+        }
+        childDiv.setAttribute('data-x', absoluteLeft);
+        childDiv.setAttribute('data-y', absoluteTop);
+        childDiv.setAttribute('data-parent-channel', CabbageUtils.getWidgetDivId(parentWidget.props));
 
-        // Log parent container info
-        if (parentDiv) {
-            const parentStyle = window.getComputedStyle(parentDiv);
+        const baseZIndex = 1000;
+        const parentStyleZ = parentDiv ? parseInt(parentDiv.style.zIndex, 10) : NaN;
+        const parentIndex = Number(parentWidget.props?.zIndex ?? 0) || 0;
+        const parentZ = Number.isFinite(parentStyleZ) ? parentStyleZ : baseZIndex + parentIndex;
+        const childIndex = Number(childWidget.props?.zIndex ?? 0) || 0;
+        childDiv.style.zIndex = (parentZ + childIndex + 1).toString();
+
+        if (cabbageMode === 'draggable') {
+            childDiv.style.pointerEvents = 'none';
+        } else {
+            // Respect the child's own visible/active state; forcing 'auto'
+            // would undo pointer-event gating and let hidden/inactive children
+            // swallow clicks.
+            CabbageUtils.applyWidgetPointerEvents(childWidget, childDiv);
+        }
+    }
+
+    /**
+     * Serialises child reconciliation per parent container.
+     */
+    static insertChildWidgets(parentWidget, parentDiv) {
+        if (!parentWidget || !parentWidget.props) {
+            return Promise.resolve();
+        }
+        const parentId = CabbageUtils.getWidgetDivId(parentWidget.props);
+        if (!parentId) {
+            return Promise.resolve();
+        }
+        const previous = WidgetManager.childReconcileQueues.get(parentId) || Promise.resolve();
+        const task = () => WidgetManager.reconcileChildWidgetsNow(parentWidget, parentDiv);
+        const queued = previous.then(task, task);
+        const settled = queued.catch(() => {});
+        WidgetManager.childReconcileQueues.set(parentId, settled);
+        settled.then(() => {
+            if (WidgetManager.childReconcileQueues.get(parentId) === settled) {
+                WidgetManager.childReconcileQueues.delete(parentId);
+            }
+        });
+        return queued;
+    }
+
+    /**
+     * Reconciles a parent widget's props.children against the widget registry
+     * and DOM: inserts new children, updates existing children in place, and
+     * removes stale children/subtrees. Saves/loads and dynamic cabbageCreate
+     * updates all flow through here.
+     */
+    static async reconcileChildWidgetsNow(parentWidget, parentDiv) {
+        if (!parentWidget || !parentWidget.props) {
+            return;
+        }
+        const parentId = CabbageUtils.getWidgetDivId(parentWidget.props);
+        if (!parentId) {
+            return;
+        }
+        const parentDivEl = parentDiv || document.getElementById(parentId);
+        if (parentWidget.props.children === undefined || parentWidget.props.children === null) {
+            parentWidget.props.children = [];
+        } else if (!Array.isArray(parentWidget.props.children)) {
+            parentWidget.props.children = [parentWidget.props.children];
         }
 
+        const removeSubtree = (rootWidget) => {
+            if (!rootWidget || !rootWidget.props) {
+                return;
+            }
+            const rootId = CabbageUtils.getWidgetDivId(rootWidget.props);
+            const descendants = widgets.filter((candidate) =>
+                candidate && candidate !== rootWidget && candidate.props &&
+                candidate.props.parentChannel === rootId);
+            for (const descendant of descendants) {
+                removeSubtree(descendant);
+            }
+            WidgetManager.unmountWidget(rootWidget);
+            const index = widgets.indexOf(rootWidget);
+            if (index !== -1) {
+                widgets.splice(index, 1);
+            }
+            const rootDiv = rootId ? document.getElementById(rootId) : null;
+            if (rootDiv && (rootDiv.cabbageInstance === rootWidget || !rootDiv.cabbageInstance)) {
+                rootDiv.remove();
+            }
+        };
+
+        const desiredIds = new Set();
+        const entries = [];
         for (const childProps of parentWidget.props.children) {
-            // Calculate absolute position based on parent's position + relative position
-            const absoluteBounds = {
-                ...childProps.bounds,
-                left: parentWidget.props.bounds.left + childProps.bounds.left,
-                top: parentWidget.props.bounds.top + childProps.bounds.top
-            };
+            if (!childProps || typeof childProps !== 'object') {
+                continue;
+            }
+            const childId = CabbageUtils.getWidgetDivId(childProps);
+            if (!childId) {
+                console.warn('Cabbage: Skipping child widget without id/channel');
+                continue;
+            }
+            if (desiredIds.has(childId)) {
+                console.warn(`Cabbage: Skipping duplicate child widget "${childId}"`);
+                continue;
+            }
+            desiredIds.add(childId);
+            entries.push(childProps);
+        }
 
-            const childWidgetProps = {
-                ...childProps,
-                bounds: absoluteBounds,
-                parentChannel: CabbageUtils.getWidgetDivId(parentWidget.props) // Mark as child
-            };
+        // Remove direct children no longer present in props.children.
+        const staleChildren = widgets.filter((candidate) =>
+            candidate && candidate.props && candidate.props.parentChannel === parentId &&
+            !desiredIds.has(CabbageUtils.getWidgetDivId(candidate.props)));
+        for (const stale of staleChildren) {
+            removeSubtree(stale);
+        }
 
-            // Defense against ghost duplicates: if a div with the child's id
-            // is already in the DOM (e.g. the pre-group original wasn't
-            // removed), drop it before inserting, otherwise two divs share
-            // one id and getElementById-based updates hit the wrong one.
-            try {
-                const upcomingId = CabbageUtils.getWidgetDivId(childWidgetProps);
-                const staleDiv = upcomingId ? document.getElementById(upcomingId) : null;
-                if (staleDiv && staleDiv !== parentDiv) {
-                    console.warn(`Cabbage: removing stale pre-existing div "${upcomingId}" before inserting grouped child`);
-                    staleDiv.remove();
+        // Remove any orphaned DOM nodes still marked as children of this parent.
+        try {
+            document.querySelectorAll('[data-parent-channel]').forEach((childDiv) => {
+                if (childDiv.getAttribute('data-parent-channel') !== parentId) {
+                    return;
                 }
-            } catch (e) {
-                console.error('Cabbage: stale div check failed:', e);
+                if (!desiredIds.has(childDiv.id)) {
+                    const instance = childDiv.cabbageInstance;
+                    if (instance) {
+                        removeSubtree(instance);
+                    } else {
+                        childDiv.remove();
+                    }
+                }
+            });
+        } catch (e) {
+            console.error('Cabbage: Failed to prune stale child DOM nodes:', e);
+        }
+
+        for (const childProps of entries) {
+            const childId = CabbageUtils.getWidgetDivId(childProps);
+            if (!childProps.type) {
+                console.warn(`Cabbage: Child widget "${childId}" has no type; skipping`);
+                continue;
             }
 
-            // Insert the child widget
-            const childWidget = await WidgetManager.insertWidget(childProps.type, childWidgetProps, parentWidget.props.currentCsdFile);
+            let existingWidget = widgets.find((candidate) =>
+                candidate && candidate.props && candidate.props.parentChannel === parentId &&
+                CabbageUtils.getWidgetDivId(candidate.props) === childId);
+            let childDiv = document.getElementById(childId);
 
-            // Ensure child widgets appear above their container
-            const childChannelId = CabbageUtils.getWidgetDivId(childProps);
-            const childDiv = document.getElementById(childChannelId);
-            if (childDiv) {
-                const computedStyle = window.getComputedStyle(childDiv);
-
-                // Explicitly set position and transform for child widgets
-                childDiv.style.position = 'absolute';
-                childDiv.style.top = '0px';
-                childDiv.style.left = '0px';
-                childDiv.style.transform = `translate(${absoluteBounds.left}px, ${absoluteBounds.top}px)`;
-                childDiv.style.width = childProps.bounds.width + 'px';
-                childDiv.style.height = childProps.bounds.height + 'px';
-
-                // Set zIndex for child widgets - ensure they appear above their parent
-                const baseZIndex = 1000; // Base zIndex higher than main form
-                const parentIndex = typeof parentWidget.props?.zIndex === 'number' ? parentWidget.props.zIndex : 0;
-                const childIndex = typeof childProps?.zIndex === 'number' ? childProps.zIndex : 0;
-                // Children get higher zIndex than parent (parent index + child index + 1)
-                childDiv.style.zIndex = (baseZIndex + parentIndex + childIndex + 1).toString();
-
-                childDiv.setAttribute('data-parent-channel', CabbageUtils.getWidgetDivId(parentWidget.props)); // Mark as child widget
-
-                // Set pointer events based on mode
-                if (cabbageMode === 'draggable') {
-                    childDiv.style.pointerEvents = 'none'; // Disable pointer events in draggable mode
-                } else {
-                    // Respect the child's own visible/active state; forcing
-                    // 'auto' here would undo the gating above and let an
-                    // inactive child swallow clicks.
-                    CabbageUtils.applyWidgetPointerEvents(childDiv.cabbageInstance, childDiv);
+            if (!existingWidget) {
+                const globalMatch = widgets.find((candidate) =>
+                    candidate && candidate.props &&
+                    CabbageUtils.getWidgetDivId(candidate.props) === childId);
+                if (globalMatch) {
+                    if (!globalMatch.props.parentChannel) {
+                        // A stale top-level node with the same id blocks insertion.
+                        removeSubtree(globalMatch);
+                    } else if (globalMatch.props.parentChannel === parentId) {
+                        existingWidget = globalMatch;
+                    } else {
+                        console.warn(`Cabbage: Child "${childId}" already belongs to another parent; skipping`);
+                        continue;
+                    }
                 }
+            }
 
-                // Log final position after style application
-                const finalStyle = window.getComputedStyle(childDiv);
+            if (existingWidget && !childDiv) {
+                // DOM node vanished; recreate the child below.
+                removeSubtree(existingWidget);
+                existingWidget = null;
+            }
+            if (existingWidget && existingWidget.props.type !== childProps.type) {
+                removeSubtree(existingWidget);
+                existingWidget = null;
+            }
 
-                // For in-place child widgets (e.g. genTable), the initial
-                // render() call in insertWidget may fire before the DOM is fully
-                // ready, leaving the canvas unattached. Re-invoke it here after
-                // all styling is applied, deferred to the next frame so the
-                // layout is settled.
-                if (childDiv.cabbageInstance && typeof childDiv.cabbageInstance.render === 'function') {
-                    requestAnimationFrame(() => {
-                        try { childDiv.cabbageInstance.render(); } catch (e) {
-                            console.error('Cabbage: deferred render for child widget failed', e);
+            const incoming = {
+                ...childProps,
+                bounds: { ...(childProps.bounds || {}) },
+                parentChannel: parentId
+            };
+            if (Array.isArray(childProps.children)) {
+                incoming.children = JSON.parse(JSON.stringify(childProps.children));
+            }
+
+            if (existingWidget) {
+                const changes = { props: new Set(), values: new Set() };
+                WidgetManager.deepMerge(
+                    existingWidget.props,
+                    stripLockedStyleProps(incoming, existingWidget.hiddenProps),
+                    changes,
+                    null,
+                    existingWidget.channelNames
+                );
+                // Keep the parent/child relationship and relative bounds canonical.
+                existingWidget.props.parentChannel = parentId;
+                existingWidget.props.bounds = { ...(childProps.bounds || {}) };
+
+                if (changes.props.size > 0 || changes.values.size > 0) {
+                    if (typeof existingWidget.render === 'function') {
+                        try {
+                            existingWidget.render({
+                                props: Array.from(changes.props),
+                                values: Array.from(changes.values),
+                            });
+                        } catch (e) {
+                            console.error('Cabbage: widget.render() threw', e);
                         }
-                    });
+                    }
+                }
+                if (childDiv) {
+                    if (childDiv.cabbageInstance !== existingWidget) {
+                        childDiv.cabbageInstance = existingWidget;
+                        existingWidget.widgetDiv = childDiv;
+                    }
+                    WidgetManager.applyChildWidgetStyles(childDiv, existingWidget, parentWidget, parentDivEl);
+                }
+                if (Array.isArray(existingWidget.props.children)) {
+                    await WidgetManager.insertChildWidgets(existingWidget, childDiv);
                 }
             } else {
-                console.error(`Cabbage: Child div for ${CabbageUtils.getWidgetDivId(childProps)} NOT FOUND!`);
-            }
+                if (childDiv && childDiv !== parentDivEl) {
+                    const staleInstance = childDiv.cabbageInstance;
+                    if (staleInstance) {
+                        removeSubtree(staleInstance);
+                    } else {
+                        childDiv.remove();
+                    }
+                }
 
-            // Ensure container has lower zIndex than children (but still above main form)
-            if (parentDiv) {
-                const baseZIndex = 1000;
-                const parentIndex = typeof parentWidget.props?.zIndex === 'number' ? parentWidget.props.zIndex : 0;
-                parentDiv.style.zIndex = (baseZIndex + parentIndex).toString();
+                try {
+                    await WidgetManager.insertWidget(
+                        childProps.type,
+                        { ...incoming, bounds: { ...(childProps.bounds || {}) } },
+                        parentWidget.props.currentCsdFile
+                    );
+                } catch (e) {
+                    console.error(`Cabbage: Failed to insert child widget "${childId}":`, e);
+                    continue;
+                }
+
+                const insertedDiv = document.getElementById(childId);
+                const insertedWidget = insertedDiv?.cabbageInstance ||
+                    widgets.find((candidate) =>
+                        candidate && candidate.props &&
+                        CabbageUtils.getWidgetDivId(candidate.props) === childId);
+                if (insertedDiv && insertedWidget) {
+                    insertedWidget.props.parentChannel = parentId;
+                    WidgetManager.applyChildWidgetStyles(insertedDiv, insertedWidget, parentWidget, parentDivEl);
+                    if (Array.isArray(insertedWidget.props.children)) {
+                        await WidgetManager.insertChildWidgets(insertedWidget, insertedDiv);
+                    }
+                    // For in-place child widgets (e.g. genTable), the initial
+                    // render() call in insertWidget may fire before styles are
+                    // applied; re-invoke once after layout settles.
+                    if (typeof insertedWidget.render === 'function') {
+                        const renderInsertedChild = () => {
+                            try { insertedWidget.render(); } catch (e) {
+                                console.error('Cabbage: deferred render for child widget failed', e);
+                            }
+                        };
+                        if (typeof requestAnimationFrame === 'function') {
+                            requestAnimationFrame(renderInsertedChild);
+                        } else {
+                            renderInsertedChild();
+                        }
+                    }
+                } else {
+                    console.error(`Cabbage: Child div for ${childId} NOT FOUND!`);
+                }
             }
         }
 
-        // Apply the container's initial visibility to its children. A plant
-        // popup starts hidden, so its child widgets must start hidden too.
+        if (parentDivEl && !parentWidget.props.parentChannel) {
+            const baseZIndex = 1000;
+            const parentIndex = Number(parentWidget.props?.zIndex ?? 0) || 0;
+            parentDivEl.style.zIndex = (baseZIndex + parentIndex).toString();
+        }
+
+        // Apply the container's visibility to its children. A hidden parent
+        // keeps newly added children hidden as well.
         CabbageUtils.applyContainerVisibility(parentWidget, parentWidget.props.visible !== false);
     } static handleRadioGroup(radioGroup, activeChannel) {
         handleRadioGroup(radioGroup, activeChannel);
@@ -1195,8 +1419,9 @@ export class WidgetManager {
                 const widgetDiv = CabbageUtils.getWidgetDiv(channelId);
                 // console.log(`WidgetManager.updateWidget: widgetDiv lookup for ${channelId}: ${widgetDiv ? 'FOUND' : 'NULL'}`);
                 if (widgetDiv) {
-                    // Update styles (position, size, zIndex) immediately
-                    WidgetManager.updateWidgetStyles(widgetDiv, widget.props);
+                    if (widget.props.type === 'csoundOutput') {
+                        WidgetManager.updateWidgetStyles(widgetDiv, widget.props);
+                    }
 
                     if (widget.props.type === 'csoundOutput') {
                         // csoundOutput is the one widget whose textarea must keep its
@@ -1218,23 +1443,19 @@ export class WidgetManager {
                     } else {
                         // The widget owns its inner DOM. Update wrapper styles
                         // (respecting parent-relative positioning), then render.
-                        let propsForStyling = widget.props;
                         if (widget.props.parentChannel) {
-                            const parentWidget = widgets.find(w => CabbageUtils.getWidgetDivId(w.props) === widget.props.parentChannel);
+                            const parentWidget = widgets.find((candidate) =>
+                                candidate && candidate !== widget && candidate.props &&
+                                CabbageUtils.getWidgetDivId(candidate.props) === widget.props.parentChannel);
                             if (parentWidget) {
-                                const absoluteLeft = parentWidget.props.bounds.left + widget.props.bounds.left;
-                                const absoluteTop = parentWidget.props.bounds.top + widget.props.bounds.top;
-                                propsForStyling = {
-                                    ...widget.props,
-                                    bounds: {
-                                        ...widget.props.bounds,
-                                        left: absoluteLeft,
-                                        top: absoluteTop
-                                    }
-                                };
+                                const parentDivEl = document.getElementById(CabbageUtils.getWidgetDivId(parentWidget.props));
+                                WidgetManager.applyChildWidgetStyles(widgetDiv, widget, parentWidget, parentDivEl);
+                            } else {
+                                WidgetManager.updateWidgetStyles(widgetDiv, widget.props);
                             }
+                        } else {
+                            WidgetManager.updateWidgetStyles(widgetDiv, widget.props);
                         }
-                        WidgetManager.updateWidgetStyles(widgetDiv, propsForStyling);
 
                         if (hasChanges && typeof widget.render === 'function') {
                             try {
@@ -1247,26 +1468,10 @@ export class WidgetManager {
                             }
                         }
 
-                        // If this widget has children, update their positions
-                        if (widget.props.children && Array.isArray(widget.props.children)) {
-                            widget.props.children.forEach(childProps => {
-                                const childChannelId = CabbageUtils.getWidgetDivId(childProps);
-                                const childDiv = document.getElementById(childChannelId);
-                                if (childDiv) {
-                                    const absoluteLeft = widget.props.bounds.left + childProps.bounds.left;
-                                    const absoluteTop = widget.props.bounds.top + childProps.bounds.top;
-                                    // Update child widget styles using childProps directly
-                                    // (child widgets are not in the widgets array, they're only in parent.children)
-                                    WidgetManager.updateWidgetStyles(childDiv, {
-                                        ...childProps,
-                                        bounds: {
-                                            ...childProps.bounds,
-                                            left: absoluteLeft,
-                                            top: absoluteTop
-                                        }
-                                    });
-                                }
-                            });
+                        // Reconcile children when the child list changed: insert
+                        // new children, update existing children, remove stale ones.
+                        if (widget.props.children !== undefined && changes.props.has('children')) {
+                            await WidgetManager.insertChildWidgets(widget, widgetDiv);
                         }
                     }
                 } else {

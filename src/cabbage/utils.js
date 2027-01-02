@@ -306,14 +306,48 @@ export class CabbageUtils {
     if (!parentId) {
       return;
     }
+
+    const ancestorsVisible = () => {
+      let channel = widget.props.parentChannel;
+      const seen = new Set();
+      while (channel && !seen.has(channel)) {
+        seen.add(channel);
+        const parentDiv = document.getElementById(channel);
+        const parentWidget = parentDiv?.cabbageInstance;
+        if (!parentWidget) {
+          break;
+        }
+        if (parentWidget.props?.visible === false) {
+          return false;
+        }
+        channel = parentWidget.props?.parentChannel;
+      }
+      return true;
+    };
+
+    const effectiveVisible = visible && ancestorsVisible();
+    if (widget.widgetDiv) {
+      widget.widgetDiv.style.display = effectiveVisible ? '' : 'none';
+      if (!effectiveVisible) {
+        widget.widgetDiv.style.pointerEvents = 'none';
+      }
+    }
+
     const children = document.querySelectorAll(`[data-parent-channel="${parentId}"]`);
     children.forEach((child) => {
-      if (!visible) {
+      const childWidget = child.cabbageInstance;
+      const childVisible = childWidget?.props?.visible !== false;
+      if (!effectiveVisible || !childVisible) {
         child.style.display = 'none';
         child.style.pointerEvents = 'none';
       } else {
         child.style.display = '';
-        CabbageUtils.applyWidgetPointerEvents(child.cabbageInstance, child);
+        CabbageUtils.applyWidgetPointerEvents(childWidget, child);
+      }
+      // Nested containers need their own children cascaded too: child
+      // wrappers are siblings in the form, not DOM descendants of the parent.
+      if (childWidget && childWidget.props && childWidget.props.children !== undefined) {
+        CabbageUtils.applyContainerVisibility(childWidget, effectiveVisible && childVisible);
       }
     });
   }
